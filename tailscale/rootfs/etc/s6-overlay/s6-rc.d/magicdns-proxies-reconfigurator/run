@@ -77,7 +77,7 @@ do
       bashio::try restart_proxies
       if bashio::try.failed; then
         # To abort the pipeline from a subshell, we need to abort the leftmost command also
-        kill $(pgrep -f "^/opt/tailscale debug watch-ipn$") || true
+        pkill -P "$$" -x /opt/tailscale || true
         bashio::exit.nok "Failed to reconfigure and restart MagicDNS proxies. Halting app to prevent network loss."
       fi
     fi

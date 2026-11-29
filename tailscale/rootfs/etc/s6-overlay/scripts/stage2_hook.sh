@@ -42,7 +42,7 @@ fi
 if bashio::var.has_value "${proxy_and_funnel_port}"; then
     bashio::try bashio::app.option 'share_on_port' "^${proxy_and_funnel_port}"
     if bashio::try.failed; then
-        bashio::log.warning "The proxy_and_funnel_port option value '${proxy_and_funnel_port}' is invalid, proxy_and_funnel_port option is dropped, using default port."
+        bashio::log.error "The proxy_and_funnel_port option value '${proxy_and_funnel_port}' is invalid, proxy_and_funnel_port option is dropped, using default port."
     else
         bashio::log.info "Successfully migrated proxy_and_funnel_port option to share_on_port: ${proxy_and_funnel_port}"
     fi
@@ -66,8 +66,8 @@ tags=$(bashio::jq "${options}" '.tags | select(.!=null)')
 if bashio::var.has_value "${tags}"; then
     bashio::try bashio::app.option 'advertise_tags' "^${tags}"
     if bashio::try.failed; then
-        bashio::log.warning "The tags option value is invalid, tags option is dropped, using default no advertise_tags."
-        bashio::log.warning "The invalid tags option value is: '${tags}'"
+        bashio::log.error "The tags option value is invalid, tags option is dropped, using default no advertise_tags."
+        bashio::log.error "The invalid tags option value is: '${tags}'"
     else
         bashio::log.info "Successfully renamed tags option to advertise_tags"
     fi
@@ -99,7 +99,7 @@ if bashio::var.has_value "${advertise_routes}" && \
 then
     bashio::log.info "Migrating advertise_routes option, replacing \"local_subnets\" with the actual values"
     if ! wait-for-local-network; then
-        bashio::log.warning \
+        bashio::log.error \
             "The local network is temporarily down, can't get local subnet information, can't migrate to actual values." \
             "You have to add the local subnets to the advertise_routes option manually."
         # Keep only user defined other subnets
@@ -162,17 +162,17 @@ for dns in $(bashio::dns.locals); do
     if bashio::var.equals "${dns}" "dns://${MAGIC_DNS_IPV4}" || \
         bashio::var.equals "${dns}" "dns://${MAGIC_DNS_IPV6}"
     then
-        bashio::log.warning \
+        bashio::log.error \
             "Do not configure MagicDNS's IP address (${dns:6}) as DNS server under Settings -> System -> Network"
         invalid_dns_config="true"
     fi
 done
 if bashio::var.true "${invalid_dns_config}"; then
-    bashio::log.warning \
+    bashio::log.error \
         "Due to invalid networking DNS configuration, userspace_networking option will be enabled to disable MagicDNS"
-    bashio::log.warning \
+    bashio::log.error \
         "Please check your configuration based on the app's documentation under the \"DNS\" section"
-    bashio::log.warning \
+    bashio::log.error \
         "After the issue is fixed you can disable userspace_networking option again and restart the app"
     bashio::app.option 'userspace_networking' '^true'
 fi

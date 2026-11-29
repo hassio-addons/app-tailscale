@@ -153,7 +153,7 @@ if interface=$( \
 then
   bashio::log.info "Enabling UDP GRO for forwarding on ${interface}"
   if ! ethtool -K "${interface}" rx-udp-gro-forwarding on rx-gro-list off; then
-    bashio::log.warning "Enabling UDP GRO failed"
+    bashio::log.error "Enabling UDP GRO failed"
   fi
 fi
 

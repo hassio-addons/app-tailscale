@@ -147,7 +147,7 @@ always_use_derp=$(bashio::jq "${options}" '.always_use_derp | select(.!=null)')
 if bashio::var.has_value "${always_use_derp}"; then
     bashio::try bashio::app.option 'tweaks.always_use_derp' "^${always_use_derp}"
     if bashio::try.failed; then
-        bashio::log.warning "The always_use_derp option migration failed, always_use_derp option '${always_use_derp}' is dropped, using default disabled."
+        bashio::log.error "The always_use_derp option migration failed, always_use_derp option '${always_use_derp}' is dropped, using default disabled."
     else
         bashio::log.info "Successfully migrated always_use_derp option to tweaks.always_use_derp"
     fi

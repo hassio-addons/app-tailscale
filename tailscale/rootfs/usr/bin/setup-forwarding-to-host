@@ -71,7 +71,7 @@ function setup_forwarding() {
     else
       # Difference compared to Tailscale's docker image: using only -A append, less intrusive than -I insert
       if ! ${cmd} -t nat -A "${chain}" -d "${from_address}" -j DNAT --to-destination "${to_address}"; then
-        bashio::log.warning "Setting up forwarding for ${chain_name} connections is unsuccessful (${ip_version})"
+        bashio::log.error "Setting up forwarding for ${chain_name} connections is unsuccessful (${ip_version})"
       fi
     fi
   fi

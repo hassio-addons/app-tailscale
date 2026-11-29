@@ -64,7 +64,7 @@ do
       do
         if (( wait_counter++ == WAIT_COUNT )); then
           # To abort the pipeline from a subshell, we need to abort the leftmost command also
-          kill $(pgrep -f "^busctl.*?app.tailscale.nm_dispatcher.readiness'$") || true
+          pkill -P "$$" -x busctl || true
           bashio::exit.nok "Supervisor is unreachable. Halting app to prevent network loss."
         fi
         bashio::log.info "Waiting for the supervisor to be ready..."

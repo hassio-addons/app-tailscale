@@ -19,28 +19,31 @@ declare hassio_ipv6_enabled="false"
 declare tailscale_address_ipv4
 declare tailscale_address_ipv6
 
+declare tailscaled_gid
+
 function setup_forwarding() {
   local cmd="${1}"
   local sub_cmd="${2}"
   local chain="${3}"
   local interface="${4}"
-  local proto="${5}"
-  local ip_version="${6}"
-  local address_bits="${7}"
-  local from_address="${8}"
-  local from_port="${9}"
-  local to_address="${10}"
-  local to_port="${11}"
-  local name="${12}"
-  local chain_name="${13}"
+  local owner="${5}"
+  local proto="${6}"
+  local ip_version="${7}"
+  local address_bits="${8}"
+  local from_address="${9}"
+  local from_port="${10}"
+  local to_address="${11}"
+  local to_port="${12}"
+  local name="${13}"
+  local chain_name="${14}"
 
   bashio::log.info "Setting up ${name} for ${chain_name} connections to MagicDNS ingress proxy (${proto}, ${from_port}, ${ip_version})"
   if ${cmd} -t nat -S "${chain}" \
-    | grep -Eq "^-A ${chain} -d ${from_address//[\[\]]/}/${address_bits} ${interface:+-i ${interface} }-p ${proto} -m ${proto} --dport ${from_port} -j DNAT --to-destination $(sed -r 's/(\[|\])/\\\1/g' <<< "${to_address}"):${to_port}$"
+    | grep -Eq "^-A ${chain} -d ${from_address//[\[\]]/}/${address_bits} ${interface:+-i ${interface} }-p ${proto} ${owner:+-m owner ! --gid-owner ${owner} }-m ${proto} --dport ${from_port} -j DNAT --to-destination $(sed -r 's/(\[|\])/\\\1/g' <<< "${to_address}"):${to_port}$"
   then
     bashio::log.notice "${name^} is already set for ${chain_name} connections to MagicDNS ingress proxy (${proto}, ${from_port}, ${ip_version})"
   else
-    if ! ${cmd} -t nat "-${sub_cmd}" "${chain}" -d "${from_address//[\[\]]/}" ${interface:+-i "${interface}"} -p "${proto}" --dport "${from_port}" -j DNAT --to-destination "${to_address}:${to_port}"; then
+    if ! ${cmd} -t nat "-${sub_cmd}" "${chain}" -d "${from_address//[\[\]]/}" ${interface:+-i "${interface}"} -p "${proto}" ${owner:+-m owner ! --gid-owner "${owner}"} --dport "${from_port}" -j DNAT --to-destination "${to_address}:${to_port}"; then
       bashio::exit.nok "Setting up ${name} for ${chain_name} connections to MagicDNS ingress proxy is unsuccessful (${proto}, ${from_port}, ${ip_version})"
     fi
   fi
@@ -78,17 +81,18 @@ function remove_forwarding() {
 
   local variables
   local interface
+  local owner
   local proto
   local to_port
 
   for variables in $( \
     ${cmd} -t nat -S "${chain}" \
-    | { grep -E "^-A ${chain} -d ${from_address//[\[\]]/}/${address_bits} (-i \S+ |)-p \S+ -m \S+ --dport ${from_port} -j DNAT --to-destination $(sed -r 's/(\[|\])/\\\1/g' <<< "${to_address}"):\d+$" || true ;} \
-    | sed -nr -e 's/^.*?-i\s(\S+).*?-p\s(\S+).*?:(\d+)$/\1|\2|\3/p' -e 's/^.*?-p\s(\S+).*?:(\d+)$/|\1|\2/p')
+    | { grep -E "^-A ${chain} -d ${from_address//[\[\]]/}/${address_bits} (-i \S+ )?-p \S+ (-m owner ! --gid-owner \S+ )?-m \S+ --dport ${from_port} -j DNAT --to-destination $(sed -r 's/(\[|\])/\\\1/g' <<< "${to_address}"):\d+$" || true ;} \
+    | sed -nr -e 's/^.*?-i\s(\S+).*?-p\s(\S+).*?:(\d+)$/\1||\2|\3/p' -e 's/^.*?-p\s(\S+).*?-m\sowner\s!\s--gid-owner\s(\S+).*?:(\d+)$/|\2|\1|\3/p' -e 's/^.*?-p\s(\S+).*?:(\d+)$/||\1|\2/p')
   do
-    IFS='|' read -r interface proto to_port <<< "${variables}"
+    IFS='|' read -r interface owner proto to_port <<< "${variables}"
     bashio::log.info "Removing ${name} for ${chain_name} connections to MagicDNS ingress proxy (${proto}, ${from_port}, ${ip_version})"
-    if ! ${cmd} -t nat -D "${chain}" -d "${from_address//[\[\]]/}" ${interface:+-i "${interface}"} -p "${proto}" --dport "${from_port}" -j DNAT --to-destination "${to_address}:${to_port}"; then
+    if ! ${cmd} -t nat -D "${chain}" -d "${from_address//[\[\]]/}" ${interface:+-i "${interface}"} -p "${proto}" ${owner:+-m owner ! --gid-owner "${owner}"} --dport "${from_port}" -j DNAT --to-destination "${to_address}:${to_port}"; then
       bashio::log.warning "Removing ${name} for ${chain_name} connections to MagicDNS ingress proxy is unsuccessful (${proto}, ${from_port}, ${ip_version})"
     fi
   done
@@ -131,17 +135,17 @@ case "${1-}-${2-}" in
     # Due to forwarding to localhost is not enabled in HA OS, this is de facto a DROP (see martian packets).
     # This temporary trick is needed, because when TS starts, it adds a general ACCEPT FORWARD line in front of existing settings,
     # so we have to drop it during PREROUTING.
-    setup_forwarding "iptables" "I" "OUTPUT" "" "udp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "127.0.0.1" "0" "${2}" "local"
-    setup_forwarding "iptables" "I" "OUTPUT" "" "tcp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "127.0.0.1" "0" "${2}" "local"
+    setup_forwarding "iptables" "I" "OUTPUT" "" "" "udp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "127.0.0.1" "0" "${2}" "local"
+    setup_forwarding "iptables" "I" "OUTPUT" "" "" "tcp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "127.0.0.1" "0" "${2}" "local"
     if bashio::var.true "${hassio_ipv4_enabled}"; then
-      setup_forwarding "iptables" "I" "PREROUTING" "hassio" "udp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "127.0.0.1" "0" "${2}" "incoming"
-      setup_forwarding "iptables" "I" "PREROUTING" "hassio" "tcp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "127.0.0.1" "0" "${2}" "incoming"
+      setup_forwarding "iptables" "I" "PREROUTING" "hassio" "" "udp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "127.0.0.1" "0" "${2}" "incoming"
+      setup_forwarding "iptables" "I" "PREROUTING" "hassio" "" "tcp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "127.0.0.1" "0" "${2}" "incoming"
     fi
-    setup_forwarding "ip6tables" "I" "OUTPUT" "" "udp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[::1]" "0" "${2}" "local"
-    setup_forwarding "ip6tables" "I" "OUTPUT" "" "tcp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[::1]" "0" "${2}" "local"
+    setup_forwarding "ip6tables" "I" "OUTPUT" "" "" "udp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[::1]" "0" "${2}" "local"
+    setup_forwarding "ip6tables" "I" "OUTPUT" "" "" "tcp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[::1]" "0" "${2}" "local"
     if bashio::var.true "${hassio_ipv6_enabled}"; then
-      setup_forwarding "ip6tables" "I" "PREROUTING" "hassio" "udp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[::1]" "0" "${2}" "incoming"
-      setup_forwarding "ip6tables" "I" "PREROUTING" "hassio" "tcp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[::1]" "0" "${2}" "incoming"
+      setup_forwarding "ip6tables" "I" "PREROUTING" "hassio" "" "udp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[::1]" "0" "${2}" "incoming"
+      setup_forwarding "ip6tables" "I" "PREROUTING" "hassio" "" "tcp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[::1]" "0" "${2}" "incoming"
     fi
     ;;
   setup-forwarding)
@@ -174,28 +178,30 @@ case "${1-}-${2-}" in
     printf "%s" "${tailscale_address_ipv4}" > "${TAILSCALE_ADDRESS_IPV4_CACHE}"
     printf "%s" "${tailscale_address_ipv6}" > "${TAILSCALE_ADDRESS_IPV6_CACHE}"
 
+    tailscaled_gid=$(getent group tailscaled | cut -d : -f 3)
+
     if bashio::var.has_value "${tailscale_address_ipv4}"; then
-      setup_forwarding "iptables" "A" "OUTPUT" "" "udp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "5553" "${MAGIC_DNS_IPV4}" "53" "${2}" "local"
-      setup_forwarding "iptables" "A" "OUTPUT" "" "tcp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "5553" "${MAGIC_DNS_IPV4}" "53" "${2}" "local"
+      setup_forwarding "iptables" "A" "OUTPUT" "" "${tailscaled_gid}" "udp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "5553" "${MAGIC_DNS_IPV4}" "53" "${2}" "local"
+      setup_forwarding "iptables" "A" "OUTPUT" "" "${tailscaled_gid}" "tcp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "5553" "${MAGIC_DNS_IPV4}" "53" "${2}" "local"
       setup_accepting "iptables" "udp" "IPv4" "32" "${MAGIC_DNS_IPV4}"
       setup_accepting "iptables" "tcp" "IPv4" "32" "${MAGIC_DNS_IPV4}"
-      setup_forwarding "iptables" "A" "OUTPUT" "" "udp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "${tailscale_address_ipv4}" "${3}" "${2}" "local"
-      setup_forwarding "iptables" "A" "OUTPUT" "" "tcp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "${tailscale_address_ipv4}" "${3}" "${2}" "local"
+      setup_forwarding "iptables" "A" "OUTPUT" "" "${tailscaled_gid}" "udp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "${tailscale_address_ipv4}" "${3}" "${2}" "local"
+      setup_forwarding "iptables" "A" "OUTPUT" "" "${tailscaled_gid}" "tcp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "${tailscale_address_ipv4}" "${3}" "${2}" "local"
       if bashio::var.true "${hassio_ipv4_enabled}"; then
-        setup_forwarding "iptables" "A" "PREROUTING" "hassio" "udp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "${tailscale_address_ipv4}" "${3}" "${2}" "incoming"
-        setup_forwarding "iptables" "A" "PREROUTING" "hassio" "tcp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "${tailscale_address_ipv4}" "${3}" "${2}" "incoming"
+        setup_forwarding "iptables" "A" "PREROUTING" "hassio" "" "udp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "${tailscale_address_ipv4}" "${3}" "${2}" "incoming"
+        setup_forwarding "iptables" "A" "PREROUTING" "hassio" "" "tcp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "${tailscale_address_ipv4}" "${3}" "${2}" "incoming"
       fi
     fi
     if bashio::var.has_value "${tailscale_address_ipv6}"; then
-      setup_forwarding "ip6tables" "A" "OUTPUT" "" "udp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "5553" "[${MAGIC_DNS_IPV6}]" "53" "${2}" "local"
-      setup_forwarding "ip6tables" "A" "OUTPUT" "" "tcp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "5553" "[${MAGIC_DNS_IPV6}]" "53" "${2}" "local"
+      setup_forwarding "ip6tables" "A" "OUTPUT" "" "${tailscaled_gid}" "udp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "5553" "[${MAGIC_DNS_IPV6}]" "53" "${2}" "local"
+      setup_forwarding "ip6tables" "A" "OUTPUT" "" "${tailscaled_gid}" "tcp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "5553" "[${MAGIC_DNS_IPV6}]" "53" "${2}" "local"
       setup_accepting "ip6tables" "udp" "IPv6" "128" "${MAGIC_DNS_IPV6}"
       setup_accepting "ip6tables" "tcp" "IPv6" "128" "${MAGIC_DNS_IPV6}"
-      setup_forwarding "ip6tables" "A" "OUTPUT" "" "udp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[${tailscale_address_ipv6}]" "${3}" "${2}" "local"
-      setup_forwarding "ip6tables" "A" "OUTPUT" "" "tcp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[${tailscale_address_ipv6}]" "${3}" "${2}" "local"
+      setup_forwarding "ip6tables" "A" "OUTPUT" "" "${tailscaled_gid}" "udp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[${tailscale_address_ipv6}]" "${3}" "${2}" "local"
+      setup_forwarding "ip6tables" "A" "OUTPUT" "" "${tailscaled_gid}" "tcp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[${tailscale_address_ipv6}]" "${3}" "${2}" "local"
       if bashio::var.true "${hassio_ipv6_enabled}"; then
-        setup_forwarding "ip6tables" "A" "PREROUTING" "hassio" "udp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[${tailscale_address_ipv6}]" "${3}" "${2}" "incoming"
-        setup_forwarding "ip6tables" "A" "PREROUTING" "hassio" "tcp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[${tailscale_address_ipv6}]" "${3}" "${2}" "incoming"
+        setup_forwarding "ip6tables" "A" "PREROUTING" "hassio" "" "udp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[${tailscale_address_ipv6}]" "${3}" "${2}" "incoming"
+        setup_forwarding "ip6tables" "A" "PREROUTING" "hassio" "" "tcp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[${tailscale_address_ipv6}]" "${3}" "${2}" "incoming"
       fi
     fi
     ;;

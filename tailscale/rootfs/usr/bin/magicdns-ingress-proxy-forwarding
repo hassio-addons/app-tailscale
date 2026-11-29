@@ -178,7 +178,12 @@ case "${1-}-${2-}" in
     printf "%s" "${tailscale_address_ipv4}" > "${TAILSCALE_ADDRESS_IPV4_CACHE}"
     printf "%s" "${tailscale_address_ipv6}" > "${TAILSCALE_ADDRESS_IPV6_CACHE}"
 
-    tailscaled_gid=$(getent group tailscaled | cut -d : -f 3)
+    if ! is-xt-owner-supported; then
+      bashio::log.error "Due to missing kernel modul (xt_owner filter) for iptables match, can't set up forwarding properly, certificate renewal possibly will fail later"
+      tailscaled_gid=""
+    else
+      tailscaled_gid=$(getent group tailscaled | cut -d : -f 3)
+    fi
 
     if bashio::var.has_value "${tailscale_address_ipv4}"; then
       setup_forwarding "iptables" "A" "OUTPUT" "" "${tailscaled_gid}" "udp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "5553" "${MAGIC_DNS_IPV4}" "53" "${2}" "local"

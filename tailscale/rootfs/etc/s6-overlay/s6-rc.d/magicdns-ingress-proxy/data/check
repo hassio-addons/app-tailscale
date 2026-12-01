@@ -20,7 +20,8 @@ tailscale_address_ipv6=$(/opt/tailscale ip -6 2>/dev/null || true)
 
 # The shellcheck is false alarm
 # shellcheck disable=SC1083
-{ [[ -z "${tailscale_address_ipv4}" ]] || \
-  { result=$(dig "@${MAGIC_DNS_IPV4}" readiness.ingress.tailscale.app A +short 2>/dev/null) && [[ -n "${result}" ]] } } && \
+# In case of ipv6-only tailnet, the socat ipv4->ipv6 udp and tcp proxies are started by the forwarding config script
+{ { result=$(dig "@${MAGIC_DNS_IPV4}" readiness.ingress.tailscale.app A +short +notcp 2>/dev/null) && [[ -n "${result}" ]] } && \
+  { result=$(dig "@${MAGIC_DNS_IPV4}" readiness.ingress.tailscale.app A +short +tcp   2>/dev/null) && [[ -n "${result}" ]] } } && \
 { [[ -z "${tailscale_address_ipv6}" ]] || \
   { result=$(dig "@${MAGIC_DNS_IPV6}"  readiness.ingress.tailscale.app AAAA +short 2>/dev/null) && [[ -n "${result}" ]] } }

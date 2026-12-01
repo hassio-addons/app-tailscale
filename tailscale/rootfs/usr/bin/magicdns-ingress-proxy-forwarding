@@ -55,15 +55,32 @@ function setup_accepting() {
   local ip_version="${3}"
   local address_bits="${4}"
   local from_address="${5}"
+  local port_direction="${6}"
 
-  bashio::log.info "Setting up accepting for MagicDNS ingress proxy local reply (${proto}, ${ip_version})"
+  bashio::log.info "Setting up accepting for MagicDNS ingress proxy local reply (${proto}, ${port_direction}, ${ip_version})"
   if ${cmd} -S INPUT \
-    | grep -Eq "^-A INPUT -s ${from_address//[\[\]]/}/${address_bits} -i lo -p ${proto} -m ${proto} --sport 53 -j ACCEPT"
+    | grep -Eq "^-A INPUT -s ${from_address//[\[\]]/}/${address_bits} -i lo -p ${proto} -m ${proto} --${port_direction} 53 -j ACCEPT"
   then
-    bashio::log.notice "Accepting is already set for MagicDNS ingress proxy local reply (${proto}, ${ip_version})"
+    bashio::log.notice "Accepting is already set for MagicDNS ingress proxy local reply (${proto}, ${port_direction}, ${ip_version})"
   else
-    if ! ${cmd} -I INPUT 1 -i lo -s "${from_address//[\[\]]/}" -p "${proto}" --sport 53 -j ACCEPT; then
-      bashio::exit.nok "Setting up accepting for MagicDNS ingress proxy local reply is unsuccessful (${proto}, ${ip_version})"
+    if ! ${cmd} -I INPUT 1 -i lo -s "${from_address//[\[\]]/}" -p "${proto}" "--${port_direction}" 53 -j ACCEPT; then
+      bashio::exit.nok "Setting up accepting for MagicDNS ingress proxy local reply is unsuccessful (${proto}, ${port_direction}, ${ip_version})"
+    fi
+  fi
+}
+
+function setup_local_route() {
+  local address="${1}"
+
+  local response
+
+  bashio::log.info "Adding address ${address} to local table"
+  if ! response=$(ip -4 route add local "${address}/32" dev lo 2>&1); then
+    if [[ "${response}" != "RTNETLINK answers: File exists" ]]; then
+      echo "${response}"
+      bashio::exit.nok "Adding address ${address} to local table is unsuccessful"
+    else
+      bashio::log.notice "Address ${address} is already added to local table"
     fi
   fi
 }
@@ -104,18 +121,37 @@ function remove_accepting() {
   local address_bits="${3}"
   local from_address="${4}"
 
+  local variables
   local proto
+  local port_direction
 
-  for proto in $( \
+  for variables in $( \
     ${cmd} -S INPUT \
-    | { grep -E "^-A INPUT -s ${from_address//[\[\]]/}/${address_bits} -i lo -p \S+ -m \S+ --sport 53 -j ACCEPT" || true ;} \
-    | sed -nr 's/^.*?-p\s(\S+).*$/\1/p')
+    | { grep -E "^-A INPUT -s ${from_address//[\[\]]/}/${address_bits} -i lo -p \S+ -m \S+ --\S+ 53 -j ACCEPT" || true ;} \
+    | sed -nr 's/^.*?-p\s(\S+).*?--(sport|dport).*$/\1|\2/p')
   do
-    bashio::log.info "Removing accepting for MagicDNS ingress proxy local reply (${proto}, ${ip_version})"
-    if ! ${cmd} -D INPUT -s "${from_address//[\[\]]/}" -i lo -p "${proto}" --sport 53 -j ACCEPT; then
-      bashio::log.warning "Removing accepting for MagicDNS ingress proxy local reply is unsuccessful (${proto}, ${ip_version})"
+    IFS='|' read -r proto port_direction <<< "${variables}"
+    bashio::log.info "Removing accepting for MagicDNS ingress proxy local reply (${proto}, ${port_direction}, ${ip_version})"
+    if ! ${cmd} -D INPUT -s "${from_address//[\[\]]/}" -i lo -p "${proto}" "--${port_direction}" 53 -j ACCEPT; then
+      bashio::log.warning "Removing accepting for MagicDNS ingress proxy local reply is unsuccessful (${proto}, ${port_direction}, ${ip_version})"
     fi
   done
+}
+
+function remove_local_route() {
+  local address="${1}"
+
+  local response
+
+  bashio::log.info "Removing address ${address} from local table"
+  if ! response=$(ip -4 route del local "${address}/32" dev lo 2>&1); then
+    if [[ "${response}" != "RTNETLINK answers: No such process" ]]; then
+      echo "${response}"
+      bashio::exit.nok "Removing address ${address} from local table is unsuccessful"
+    else
+      bashio::log.notice "Address ${address} is already removed from local table"
+    fi
+  fi
 }
 
 # hassio's IP availability
@@ -188,20 +224,28 @@ case "${1-}-${2-}" in
     if bashio::var.has_value "${tailscale_address_ipv4}"; then
       setup_forwarding "iptables" "A" "OUTPUT" "" "${tailscaled_gid}" "udp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "5553" "${MAGIC_DNS_IPV4}" "53" "${2}" "local"
       setup_forwarding "iptables" "A" "OUTPUT" "" "${tailscaled_gid}" "tcp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "5553" "${MAGIC_DNS_IPV4}" "53" "${2}" "local"
-      setup_accepting "iptables" "udp" "IPv4" "32" "${MAGIC_DNS_IPV4}"
-      setup_accepting "iptables" "tcp" "IPv4" "32" "${MAGIC_DNS_IPV4}"
+      setup_accepting "iptables" "udp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "sport"
+      setup_accepting "iptables" "tcp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "sport"
       setup_forwarding "iptables" "A" "OUTPUT" "" "${tailscaled_gid}" "udp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "${tailscale_address_ipv4}" "${3}" "${2}" "local"
       setup_forwarding "iptables" "A" "OUTPUT" "" "${tailscaled_gid}" "tcp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "${tailscale_address_ipv4}" "${3}" "${2}" "local"
       if bashio::var.true "${hassio_ipv4_enabled}"; then
         setup_forwarding "iptables" "A" "PREROUTING" "hassio" "" "udp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "${tailscale_address_ipv4}" "${3}" "${2}" "incoming"
         setup_forwarding "iptables" "A" "PREROUTING" "hassio" "" "tcp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "${tailscale_address_ipv4}" "${3}" "${2}" "incoming"
       fi
+    elif bashio::var.true "${hassio_ipv4_enabled}"; then
+      setup_local_route "${MAGIC_DNS_IPV4}"
+      setup_accepting "iptables" "udp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "sport"
+      setup_accepting "iptables" "udp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "dport"
+      setup_accepting "iptables" "tcp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "sport"
+      setup_accepting "iptables" "tcp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "dport"
+      s6-svc -Uwu /run/service/magicdns-ingress-ipv4-udp-proxy
+      s6-svc -Uwu /run/service/magicdns-ingress-ipv4-tcp-proxy
     fi
     if bashio::var.has_value "${tailscale_address_ipv6}"; then
       setup_forwarding "ip6tables" "A" "OUTPUT" "" "${tailscaled_gid}" "udp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "5553" "[${MAGIC_DNS_IPV6}]" "53" "${2}" "local"
       setup_forwarding "ip6tables" "A" "OUTPUT" "" "${tailscaled_gid}" "tcp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "5553" "[${MAGIC_DNS_IPV6}]" "53" "${2}" "local"
-      setup_accepting "ip6tables" "udp" "IPv6" "128" "${MAGIC_DNS_IPV6}"
-      setup_accepting "ip6tables" "tcp" "IPv6" "128" "${MAGIC_DNS_IPV6}"
+      setup_accepting "ip6tables" "udp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "sport"
+      setup_accepting "ip6tables" "tcp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "sport"
       setup_forwarding "ip6tables" "A" "OUTPUT" "" "${tailscaled_gid}" "udp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[${tailscale_address_ipv6}]" "${3}" "${2}" "local"
       setup_forwarding "ip6tables" "A" "OUTPUT" "" "${tailscaled_gid}" "tcp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[${tailscale_address_ipv6}]" "${3}" "${2}" "local"
       if bashio::var.true "${hassio_ipv6_enabled}"; then
@@ -230,6 +274,11 @@ case "${1-}-${2-}" in
       remove_forwarding "iptables" "OUTPUT" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "${tailscale_address_ipv4}" "${2}" "local"
       remove_forwarding "iptables" "OUTPUT" "IPv4" "32" "${MAGIC_DNS_IPV4}" "5553" "${MAGIC_DNS_IPV4}" "${2}" "local"
       remove_accepting "iptables" "IPv4" "32" "${MAGIC_DNS_IPV4}"
+    elif bashio::var.true "${hassio_ipv4_enabled}"; then
+      s6-svc -DwD /run/service/magicdns-ingress-ipv4-udp-proxy
+      s6-svc -DwD /run/service/magicdns-ingress-ipv4-tcp-proxy
+      remove_accepting "iptables" "IPv4" "32" "${MAGIC_DNS_IPV4}"
+      remove_local_route "${MAGIC_DNS_IPV4}"
     fi
     if bashio::var.has_value "${tailscale_address_ipv6}"; then
       remove_forwarding "ip6tables" "PREROUTING" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[${tailscale_address_ipv6}]" "${2}" "incoming"

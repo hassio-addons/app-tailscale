@@ -8,11 +8,6 @@
 # used by the healthcheck script
 # MAGICDNS_PROXIES_RECONFIGURATOR_HEALTH_STATE is in contenv at /var/run/s6/container_environment
 
-# used by the magicdns-ingress-proxy service
-readonly MAGICDNS_INGRESS_PROXY_SUPPRESS_FORWARDING_CONFIGURATION_LOCATION="/run/magicdns_ingress_proxy_suppress_forwarding_configuration"
-# updated by the magicdns-ingress-proxy service
-readonly DNSMASQ_INGRESS_PORT_LOCATION="/run/dnsmasq_ingress_port"
-
 declare magicdns_proxies_configuration
 declare healthy=true
 declare readiness_reported=false
@@ -20,27 +15,13 @@ declare readiness_reported=false
 function restart_proxies() {
   bashio::log.info "MagicDNS proxy configuration has changed"
 
-  bashio::log.info "Disabling incoming DNS queries during reconfiguration..."
-  magicdns-ingress-proxy-forwarding setup drop
-  magicdns-ingress-proxy-forwarding remove forwarding
+  bashio::log.info "Stopping MagicDNS ingress proxy..."
+  s6-svc -DwD /run/service/magicdns-ingress-proxy
 
   bashio::log.info "Restarting MagicDNS egress proxy..."
   s6-svc -ruwR /run/service/magicdns-egress-proxy
 
-  bashio::log.info "Restarting MagicDNS ingress proxy..."
-  touch "${MAGICDNS_INGRESS_PROXY_SUPPRESS_FORWARDING_CONFIGURATION_LOCATION}"
-  rm -r -f "${DNSMASQ_INGRESS_PORT_LOCATION}"
-  s6-svc -ruwR /run/service/magicdns-ingress-proxy
-  rm -r -f "${MAGICDNS_INGRESS_PROXY_SUPPRESS_FORWARDING_CONFIGURATION_LOCATION}"
-  if ! bashio::fs.file_non_empty "${DNSMASQ_INGRESS_PORT_LOCATION}"; then
-    bashio::log.fatal "MagicDNS ingress proxy port is unknown"
-    return 1
-  fi
-
-  bashio::log.info "Enabling incoming DNS queries after reconfiguration..."
-  magicdns-ingress-proxy-forwarding setup forwarding "$(<"${DNSMASQ_INGRESS_PORT_LOCATION}")"
-  rm -r -f "${DNSMASQ_INGRESS_PORT_LOCATION}"
-  magicdns-ingress-proxy-forwarding remove drop
+  s6-svc -UwU /run/service/magicdns-ingress-proxy
 }
 
 bashio::log.info "Subscribing to IPN message bus..."

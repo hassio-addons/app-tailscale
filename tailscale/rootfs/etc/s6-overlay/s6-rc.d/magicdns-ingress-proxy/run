@@ -19,11 +19,6 @@ readonly DNSMASQ_INGRESS_DEFAULT_PORT=51100
 # - "UNRESTRICTED" everything except domains in black-white-list are allowed on ingress side, only domains in black-white-list on egress side
 readonly DNSMASQ_BLACK_WHITE_LIST_LOCATION="/run/dnsmasq_black_white_list"
 
-# updated by the magicdns-proxies-reconfigurator service
-readonly MAGICDNS_INGRESS_PROXY_SUPPRESS_FORWARDING_CONFIGURATION_LOCATION="/run/magicdns_ingress_proxy_suppress_forwarding_configuration"
-# used by the magicdns-proxies-reconfigurator service
-readonly DNSMASQ_INGRESS_PORT_LOCATION="/run/dnsmasq_ingress_port"
-
 declare tailscale_address_ipv4
 declare tailscale_address_ipv6
 declare magic_dns_address
@@ -112,12 +107,8 @@ else
   bashio::exit.nok "Invalid MAGICDNS_MODE: '${MAGICDNS_MODE}'"
 fi
 
-if ! bashio::fs.file_exists "${MAGICDNS_INGRESS_PROXY_SUPPRESS_FORWARDING_CONFIGURATION_LOCATION}"; then
-  magicdns-ingress-proxy-forwarding setup forwarding "${dnsmasq_ingress_port}"
-  magicdns-ingress-proxy-forwarding remove drop
-else
-  printf '%s' "${dnsmasq_ingress_port}" > "${DNSMASQ_INGRESS_PORT_LOCATION}"
-fi
+magicdns-ingress-proxy-forwarding setup forwarding "${dnsmasq_ingress_port}"
+magicdns-ingress-proxy-forwarding remove drop
 
 # For readiness check
 # The shellcheck is false alarm

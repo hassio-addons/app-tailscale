@@ -33,7 +33,7 @@ else
     if ! response=$(ip "${family}" rule del to "${route}" 2>&1); then
       if [[ "${response}" != "RTNETLINK answers: No such file or directory" ]]; then
         echo "${response}"
-        bashio::exit.nok "Removing route ${route} from ip rules is unsuccessful"
+        bashio::log.warning "Removing route ${route} from ip rules is unsuccessful"
       else
         bashio::log.notice "Route ${route} is already removed from ip rules"
       fi

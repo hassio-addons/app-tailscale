@@ -147,7 +147,7 @@ function remove_local_route() {
   if ! response=$(ip -4 route del local "${address}/32" dev lo 2>&1); then
     if [[ "${response}" != "RTNETLINK answers: No such process" ]]; then
       echo "${response}"
-      bashio::exit.nok "Removing address ${address} from local table is unsuccessful"
+      bashio::log.warning "Removing address ${address} from local table is unsuccessful"
     else
       bashio::log.notice "Address ${address} is already removed from local table"
     fi

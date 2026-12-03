@@ -10,8 +10,8 @@ readonly MAGIC_DNS_IPV6="fd7a:115c:a1e0::53"
 readonly HASSIO_IPV4_CIDR="172.30.32.1/23"
 readonly HASSIO_IPV6_CIDR="fd0c:ac1e:2100::1/48"
 
-readonly TAILSCALE_ADDRESS_IPV4_CACHE="/run/tailscale_address_ipv4.cache"
-readonly TAILSCALE_ADDRESS_IPV6_CACHE="/run/tailscale_address_ipv6.cache"
+readonly TAILSCALE_ADDRESS_IPV4_CACHE="/run/magicdns-ingress-proxy.tailscale_address_ipv4.cache"
+readonly TAILSCALE_ADDRESS_IPV6_CACHE="/run/magicdns-ingress-proxy.tailscale_address_ipv6.cache"
 
 declare hassio_ipv4_enabled="false"
 declare hassio_ipv6_enabled="false"
@@ -155,12 +155,12 @@ function remove_local_route() {
 }
 
 # hassio's IP availability
-if ip address show dev hassio \
+if ip -4 addr show dev hassio \
   | grep -q "inet ${HASSIO_IPV4_CIDR}"
 then
   hassio_ipv4_enabled="true"
 fi
-if ip address show dev hassio \
+if ip -6 addr show dev hassio \
   | grep -q "inet6 ${HASSIO_IPV6_CIDR}"
 then
   hassio_ipv6_enabled="true"
@@ -192,8 +192,8 @@ case "${1-}-${2-}" in
     fi
 
     # Tailscale's local IP addresses
-    tailscale_address_ipv4=$(/opt/tailscale ip -4 2>/dev/null || true)
-    tailscale_address_ipv6=$(/opt/tailscale ip -6 2>/dev/null || true)
+    tailscale_address_ipv4=$(ip -4 -o addr show dev tailscale0 2>/dev/null | grep -q 'inet ' && /opt/tailscale ip -4 || true)
+    tailscale_address_ipv6=$(ip -6 -o addr show dev tailscale0 scope global 2>/dev/null | grep -q 'inet6 ' && /opt/tailscale ip -6 || true)
     if bashio::var.is_empty "${tailscale_address_ipv4}" && bashio::var.is_empty "${tailscale_address_ipv6}"; then
       bashio::exit.nok "Failed to retrieve Tailscale's local address"
     fi

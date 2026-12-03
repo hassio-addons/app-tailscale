@@ -10,18 +10,12 @@ shopt -s inherit_errexit
 readonly MAGIC_DNS_IPV4="100.100.100.100"
 readonly MAGIC_DNS_IPV6="fd7a:115c:a1e0::53"
 
-declare tailscale_address_ipv4
-declare tailscale_address_ipv6
-
 declare result
-
-tailscale_address_ipv4=$(/opt/tailscale ip -4 2>/dev/null || true)
-tailscale_address_ipv6=$(/opt/tailscale ip -6 2>/dev/null || true)
 
 # The shellcheck is false alarm
 # shellcheck disable=SC1083
 # In case of ipv6-only tailnet, the socat ipv4->ipv6 udp and tcp proxies are started by the forwarding config script
 { { result=$(dig "@${MAGIC_DNS_IPV4}" readiness.ingress.tailscale.app A +short +notcp 2>/dev/null) && [[ -n "${result}" ]] } && \
   { result=$(dig "@${MAGIC_DNS_IPV4}" readiness.ingress.tailscale.app A +short +tcp   2>/dev/null) && [[ -n "${result}" ]] } } && \
-{ [[ -z "${tailscale_address_ipv6}" ]] || \
-  { result=$(dig "@${MAGIC_DNS_IPV6}"  readiness.ingress.tailscale.app AAAA +short 2>/dev/null) && [[ -n "${result}" ]] } }
+{ ! ip -6 -o addr show dev tailscale0 scope global 2>/dev/null | grep -q 'inet6 ' || \
+  { result=$(dig "@${MAGIC_DNS_IPV6}" readiness.ingress.tailscale.app AAAA +short 2>/dev/null) && [[ -n "${result}" ]] } }

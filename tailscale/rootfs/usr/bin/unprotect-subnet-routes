@@ -8,6 +8,7 @@ readonly PROTECTION_RULE_PRIORITY=5000
 
 declare -a routes=()
 declare route family
+declare response
 
 if ! [[ "${1-}" =~ ^(|test)$ ]]; then
   echo "Usage: $(basename "$0") [test]" 1>&2
@@ -29,6 +30,13 @@ else
     else
       family="-4"
     fi
-    ip "${family}" rule del to "${route}"
+    if ! response=$(ip "${family}" rule del to "${route}" 2>&1); then
+      if [[ "${response}" != "RTNETLINK answers: No such file or directory" ]]; then
+        echo "${response}"
+        bashio::log.warning "Removing route ${route} from ip rules is unsuccessful"
+      else
+        bashio::log.notice "Route ${route} is already removed from ip rules"
+      fi
+    fi
   done
 fi

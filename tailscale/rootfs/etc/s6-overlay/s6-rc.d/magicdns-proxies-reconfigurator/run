@@ -34,6 +34,7 @@ bashio::log.info "Subscribing to IPN message bus..."
   2> >(
     awk -F $'\n' -e '{print > "/dev/fd/2"} NR==1 && index($0,"Connected.")==1 { print "{\"SelfChange\":true}"} NR==1 { exit 0 }'
     exec 1>&2
+    # Just copy the rest after awk, use BusyBox's cat, that has smaller memory footprint than coreutils's cat
     exec busybox cat) \
 | jq --unbuffered -rcM 'select(.SelfChange != null) | ""' \
 | while IFS= read -r

@@ -4,6 +4,9 @@
 # Setup forwarding to the host's primary interface
 # ==============================================================================
 
+readonly TAILSCALE_ADDRESS_IPV4_CACHE="/run/forwarding.tailscale_address_ipv4.cache"
+readonly TAILSCALE_ADDRESS_IPV6_CACHE="/run/forwarding.tailscale_address_ipv6.cache"
+
 declare from_address_ipv4 from_address_ipv6
 declare to_address_ipv4 to_address_ipv6
 
@@ -104,8 +107,13 @@ else
     to_address_ipv6=$(get_host_address "ipv6")
 
     # Tailscale's IP addresses
-    from_address_ipv4=$(/opt/tailscale ip -4 2>/dev/null || true)
-    from_address_ipv6=$(/opt/tailscale ip -6 2>/dev/null || true)
+    from_address_ipv4=$(ip -4 -o addr show dev tailscale0 2>/dev/null | grep -q 'inet ' && /opt/tailscale ip -4 || true)
+    from_address_ipv6=$(ip -6 -o addr show dev tailscale0 scope global 2>/dev/null | grep -q 'inet6 ' && /opt/tailscale ip -6 || true)
+    if bashio::var.is_empty "${from_address_ipv4}" && bashio::var.is_empty "${from_address_ipv6}"; then
+      bashio::exit.nok "Failed to retrieve Tailscale's local address"
+    fi
+    printf "%s" "${from_address_ipv4}" > "${TAILSCALE_ADDRESS_IPV4_CACHE}"
+    printf "%s" "${from_address_ipv6}" > "${TAILSCALE_ADDRESS_IPV6_CACHE}"
 
     setup_forwarding "iptables" "PREROUTING" "IPv4" "32" "${from_address_ipv4}" "${to_address_ipv4}" "incoming"
     setup_forwarding "ip6tables" "PREROUTING" "IPv6" "128" "${from_address_ipv6}" "${to_address_ipv6}" "incoming"

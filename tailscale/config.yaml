@@ -67,6 +67,7 @@ options:
   taildrop: false
   tweaks:
     always_use_derp: false
+    force_noise_443: false
   userspace_networking: false
 schema:
   accept_dns: bool
@@ -102,4 +103,5 @@ schema:
   taildrop: bool
   tweaks:
     always_use_derp: bool
+    force_noise_443: bool
   userspace_networking: bool

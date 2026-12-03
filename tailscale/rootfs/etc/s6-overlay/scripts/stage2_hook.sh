@@ -195,13 +195,17 @@ fi
 #   ˅  ˅
 #   init-magicdns-proxies
 #
-if bashio::config.true "userspace_networking"; then
+if bashio::config.true "userspace_networking"
+then
     # Disable MagicDNS egress and ingress proxy related services when userspace_networking is enabled
     rm /etc/s6-overlay/user-bundles.d/user/contents.d/magicdns-proxies-reconfigurator
     rm /etc/s6-overlay/user-bundles.d/user/contents.d/magicdns-ingress-proxy
     rm /etc/s6-overlay/s6-rc.d/tailscaled/dependencies.d/magicdns-egress-proxy
-elif bashio::config.false "accept_dns"; then
-    # Disable MagicDNS egress and ingress proxy reconfigurator when userspace_networking is disabled but accept_dns is also disabled
+elif bashio::config.false "accept_dns" || \
+    bashio::config.has_value "exit_node"
+then
+    # Disable MagicDNS egress and ingress proxy reconfigurator when userspace_networking is disabled but exit_node is enabled or accept_dns is disabled
+    # In these cases the proxy configuration is independent of Tailscale's DNS status
     rm /etc/s6-overlay/user-bundles.d/user/contents.d/magicdns-proxies-reconfigurator
 fi
 

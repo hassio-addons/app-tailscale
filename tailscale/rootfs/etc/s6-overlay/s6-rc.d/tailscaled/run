@@ -59,6 +59,8 @@ fi
 # Note: Only the group will be changed, processes running with root user won't have restrictions
 if ! getent group tailscaled >/dev/null; then
   addgroup -S tailscaled
+fi
+if ! id -Gn root | tr ' ' '\n' | grep -qx tailscaled; then
   adduser root tailscaled
 fi
 tailscaled_gid=$(getent group tailscaled | cut -d : -f 3)

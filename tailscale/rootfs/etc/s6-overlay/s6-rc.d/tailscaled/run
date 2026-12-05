@@ -57,8 +57,10 @@ fi
 
 # Create tailscaled group
 # Note: Only the group will be changed, processes running with root user won't have restrictions
-addgroup -S tailscaled
-adduser root tailscaled
+if ! getent group tailscaled >/dev/null; then
+  addgroup -S tailscaled
+  adduser root tailscaled
+fi
 tailscaled_gid=$(getent group tailscaled | cut -d : -f 3)
 
 # Run Tailscale

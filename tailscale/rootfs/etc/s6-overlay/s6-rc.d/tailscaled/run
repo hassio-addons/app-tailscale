@@ -8,6 +8,7 @@
 declare -a options
 declare awk_program
 declare udp_port
+declare tailscaled_gid
 
 bashio::log.info 'Starting Tailscale...'
 
@@ -54,25 +55,38 @@ if bashio::config.true 'log_suppression'; then
   awk_program="${awk_program//$'\n'/}"
 fi
 
+# Create tailscaled group
+# Note: Only the group will be changed, processes running with root user won't have restrictions
+if ! getent group tailscaled >/dev/null; then
+  addgroup -S tailscaled
+fi
+if ! id -Gn root | tr ' ' '\n' | grep -qx tailscaled; then
+  adduser root tailscaled
+fi
+tailscaled_gid=$(getent group tailscaled | cut -d : -f 3)
+
 # Run Tailscale
 # If exists, resolv.dnsmasq.conf pointing to the dummy dnsmasq will be mounted in place of the real resolv.conf only for tailscaled
 # This will prevent the DNS at 100.100.100.100 to call back to hassio_dns causing a loop
 if ! bashio::fs.file_exists "/etc/resolv.for-tailscaled.conf"; then
   # Running the regular way, no resolv.conf replacement
   if bashio::config.false 'log_suppression' ; then
-    exec /opt/tailscaled "${options[@]}"
+    exec s6-notifyoncheck -d -s 500 -w 500 -n 0 \
+      s6-setuidgid "0:${tailscaled_gid}" /opt/tailscaled "${options[@]}"
   else
-    exec /opt/tailscaled "${options[@]}" \
-      2> >(stdbuf -i0 -oL -eL awk -F $'\n' -e "${awk_program}")
+    exec s6-notifyoncheck -d -s 500 -w 500 -n 0 \
+      s6-setuidgid "0:${tailscaled_gid}" /opt/tailscaled "${options[@]}" \
+        2> >(awk -F $'\n' -e "${awk_program}")
   fi
 else
   # Using fake resolv.conf
   bashio::log.info "Using dnsmasq as upstream DNS server for tailscaled"
-  bashio::net.wait_for 53 "$(awk '{ print $2 }' < /etc/resolv.for-tailscaled.conf)"
   if bashio::config.false 'log_suppression' ; then
-    exec unshare -m bash -c "mount --bind /etc/resolv.for-tailscaled.conf /etc/resolv.conf; exec /opt/tailscaled $(printf "\"%s\" " "${options[@]}")"
+    exec s6-notifyoncheck -d -s 500 -w 500 -n 0 \
+      unshare -m bash -c "mount --bind /etc/resolv.for-tailscaled.conf /etc/resolv.conf; exec s6-setuidgid 0:${tailscaled_gid} /opt/tailscaled $(printf "\"%s\" " "${options[@]}")"
   else
-    exec unshare -m bash -c "mount --bind /etc/resolv.for-tailscaled.conf /etc/resolv.conf; exec /opt/tailscaled $(printf "\"%s\" " "${options[@]}")" \
-      2> >(stdbuf -i0 -oL -eL awk -F $'\n' -e "${awk_program}")
+    exec s6-notifyoncheck -d -s 500 -w 500 -n 0 \
+      unshare -m bash -c "mount --bind /etc/resolv.for-tailscaled.conf /etc/resolv.conf; exec s6-setuidgid 0:${tailscaled_gid} /opt/tailscaled $(printf "\"%s\" " "${options[@]}")" \
+        2> >(awk -F $'\n' -e "${awk_program}")
   fi
 fi

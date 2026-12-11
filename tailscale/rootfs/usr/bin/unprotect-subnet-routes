@@ -10,10 +10,12 @@ declare -a routes=()
 declare route family
 declare response
 
-if ! [[ "${1-}" =~ ^(|test)$ ]]; then
+if ! [[ "${1-}" =~ ^(test)?$ ]]; then
   echo "Usage: $(basename "$0") [test]" 1>&2
   exit 1
 fi
+
+# Note: this script can be called even when protect-subnet-routes script wasn't called previously
 
 readarray -t routes < <( \
   { ip -4 rule list; ip -6 rule list; } \

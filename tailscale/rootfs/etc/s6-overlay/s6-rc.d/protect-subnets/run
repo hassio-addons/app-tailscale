@@ -21,6 +21,10 @@ exec 4<>"${LISTENER_QUEUE}"
 # Startup/readiness trigger
 echo 'init' > "${LISTENER_QUEUE}"
 
+if ! eval "bashio::api.supervisor GET /network/interface/default/info false &> /dev/null ${LOG_FD}> /dev/null"; then
+  bashio::exit.nok "The host has no primary (default) interface. Halting app to prevent network loss."
+fi
+
 protect-subnet-routes
 
 while IFS= read -r -u 4 action
@@ -33,7 +37,7 @@ do
   fi
   case "${action}" in
     up|down)
-      bashio::log.info "Handling Network Manager action ${action}"
+      bashio::log.info "Handling Network Manager action ${action} in protect-subnets service"
       unprotect-subnet-routes
       bashio::try protect-subnet-routes
       if bashio::try.failed; then
@@ -45,9 +49,9 @@ do
       subnet_routes_to_unprotect="$(unprotect-subnet-routes test)"
       subnet_routes_to_protect="$(protect-subnet-routes test)"
       if ! bashio::var.equals "${subnet_routes_to_unprotect}" "${subnet_routes_to_protect}"; then
-        bashio::log.info "Handling Network Manager action ${action}"
+        bashio::log.info "Handling Network Manager action ${action} in protect-subnets service"
         unprotect-subnet-routes
-        bashio::try protect-subnet-routes tested
+        bashio::try protect-subnet-routes
         if bashio::try.failed; then
           bashio::exit.nok "Failed to protect subnet routes. Halting app to prevent network loss."
         fi

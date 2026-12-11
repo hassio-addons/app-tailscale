@@ -20,48 +20,42 @@ if ! [[ "${1-}" =~ ^(local|advertised)$ ]]; then
   exit 1
 fi
 
-if bashio::cache.exists "subnet-routes-$1"; then
-  readarray -t routes < <(bashio::cache.get "subnet-routes-$1")
-  printf -v response "%s" "${routes[@]/%/$'\n'}"
+if [[ "$1" == "advertised" ]]; then
+  # Use configured values
+  readarray -t addresses < <(bashio::config "advertise_routes")
 else
-  if [[ "$1" == "advertised" ]]; then
-    # Use configured values
-    readarray -t addresses < <(bashio::config "advertise_routes")
-  else
-    # Find interfaces and matching addresses from which we can extract routes
-    for interface in $(bashio::network.interfaces); do
-      appendarray addresses < <(bashio::network.ipv4_address "${interface}")
-      appendarray addresses < <(bashio::network.ipv6_address "${interface}")
-    done
-  fi
-
-  # Extract routes from addresses
-  for address in "${addresses[@]}"; do
-    if bashio::var.has_value "${address}"; then
-      # Skip local link addresses
-      if [[ "${address:0:6}" == "fe80::" ]] || [[ "${address:0:8}" == "169.254." ]];
-      then
-        continue
-      fi
-
-      # Skip if forwarding for the address family is disabled
-      if [[ "${address}" =~ .*:.* ]];
-      then
-        [[ $(</proc/sys/net/ipv6/conf/all/forwarding) -eq 0 ]] && continue
-      else
-        [[ $(</proc/sys/net/ipv4/ip_forward) -eq 0 ]] && continue
-      fi
-
-      ipinfo="$(ipcalc --json "${address}")"
-      routes+=("$(bashio::jq "${ipinfo}" '.NETWORK + "/" + .PREFIX')")
-    fi
+  # Find interfaces and matching addresses from which we can extract routes
+  for interface in $(bashio::network.interfaces); do
+    appendarray addresses < <(bashio::network.ipv4_address "${interface}")
+    appendarray addresses < <(bashio::network.ipv6_address "${interface}")
   done
-
-  # Remove duplicate entries from routes
-  readarray -t routes < <(printf "%s" "${routes[@]/%/$'\n'}" | sort -u)
-
-  printf -v response "%s" "${routes[@]/%/$'\n'}"
-  bashio::cache.set "subnet-routes-$1" "${response}"
 fi
+
+# Extract routes from addresses
+for address in "${addresses[@]}"; do
+  if bashio::var.has_value "${address}"; then
+    # Skip local link addresses
+    if [[ "${address:0:6}" == "fe80::" ]] || [[ "${address:0:8}" == "169.254." ]];
+    then
+      continue
+    fi
+
+    # Skip if forwarding for the address family is disabled
+    if [[ "${address}" =~ .*:.* ]];
+    then
+      [[ $(</proc/sys/net/ipv6/conf/all/forwarding) -eq 0 ]] && continue
+    else
+      [[ $(</proc/sys/net/ipv4/ip_forward) -eq 0 ]] && continue
+    fi
+
+    ipinfo="$(ipcalc --json "${address}")"
+    routes+=("$(bashio::jq "${ipinfo}" '.NETWORK + "/" + .PREFIX')")
+  fi
+done
+
+# Remove duplicate entries from routes
+readarray -t routes < <(printf "%s" "${routes[@]/%/$'\n'}" | sort -u)
+
+printf -v response "%s" "${routes[@]/%/$'\n'}"
 
 printf "%s" "${response}"

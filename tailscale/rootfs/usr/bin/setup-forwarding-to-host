@@ -102,6 +102,12 @@ if [[ "${1-}" == "test" ]]; then
   if bashio::var.has_value "${to_address_ipv6}"; then
     echo "${to_address_ipv6}"
   fi
+  if bashio::var.has_value "${to_address_ipv4}"; then
+    echo "${to_address_ipv4}"
+  fi
+  if bashio::var.has_value "${to_address_ipv6}"; then
+    echo "${to_address_ipv6}"
+  fi
 else
   if bashio::var.is_empty "${to_address_ipv4}" && bashio::var.is_empty "${to_address_ipv6}"; then
     bashio::log.warning \

@@ -20,7 +20,7 @@ declare backend_state is_self_online
 # STARTED_TIMESTAMP is in contenv at /var/run/s6/container_environment
 # LAST_ONLINE_TIMESTAMP is in contenv at /var/run/s6/container_environment
 
-# updated by the magicdns-proxies-reconfigurator service
+# updated by the magicdns-proxies-reconfigurator service, if running
 # MAGICDNS_PROXIES_RECONFIGURATOR_HEALTH_STATE is in contenv at /var/run/s6/container_environment
 
 if ! bashio::var.has_value "${STARTED_TIMESTAMP-}"

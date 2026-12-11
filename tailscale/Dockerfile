@@ -1,4 +1,4 @@
-ARG BUILD_FROM=ghcr.io/hassio-addons/base/amd64:21.0.11
+ARG BUILD_FROM=ghcr.io/hassio-addons/base/amd64:21.1.1
 # hadolint ignore=DL3006
 FROM ${BUILD_FROM}
 
@@ -7,7 +7,7 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # Setup base
 ARG BUILD_ARCH=amd64
-ARG TAILSCALE_VERSION="v1.104.7"
+ARG TAILSCALE_VERSION="v1.106.4"
 RUN \
     apk add --no-cache \
         bind-tools=9.20.30-r0 \
@@ -16,7 +16,7 @@ RUN \
         ipcalc=1.0.3-r1 \
         iproute2=7.0.0-r0 \
         iptables=1.8.13-r0 \
-        nginx=1.30.7-r0 \
+        nginx=1.30.9-r0 \
         coreutils=9.11-r0 \
         networkmanager=1.52.2-r0 \
     \

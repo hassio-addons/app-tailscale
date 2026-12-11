@@ -40,7 +40,8 @@ then
 fi
 
 if [[ "${1-}" == "test" ]]; then
-  # It doesn't test accept_dns change, but that can't change while the app is running, that requires a restart
+  # It doesn't test accept_dns or exit_node change, but that can't change while the app is running, that requires a restart
+  # Though when those config options determine a proxy configuration that is independent of Tailscale's DNS status, this script should be called only once, without "test"
   previous_dns_status_json=$(<"${PREVIOUS_MAGICDNS_STATUS_LOCATION}")
   if bashio::var.equals "${dns_status_json}" "${previous_dns_status_json}"; then
     printf 'unchanged'
@@ -57,8 +58,10 @@ if bashio::config.false "accept_dns"; then
   black_white_list+=("${tailnet}")
 else
   override_dns_servers=$(bashio::jq "${dns_status_json}" '.Resolvers')
-  if bashio::var.false "${override_dns_servers}"; then
-    # local accept_dns is enabled, but global override_dns_servers is disabled, MagicDNS can resolve only splitDNS domains related queries
+  if ! bashio::config.has_value "exit_node" && \
+    bashio::var.false "${override_dns_servers}"
+  then
+    # local accept_dns is enabled, but both exit_node and global override_dns_servers are disabled, MagicDNS can resolve only splitDNS domains related queries
     # splitDNS domains normally contain the tailnet also, though we add it if not
     MAGICDNS_MODE="RESTRICTED"
 
@@ -79,7 +82,7 @@ else
       black_white_list+=("${tailnet}")
     fi
   else
-    # local accept_dns and global override_dns_servers are enabled, MagicDNS can resolve nearly anything
+    # local accept_dns is enabled, and either exit_node or global override_dns_servers are enabled, MagicDNS can resolve nearly anything
     # except a short list that always resolved by hassio DNS to make sure tailscaled functions properly
     MAGICDNS_MODE="UNRESTRICTED"
 

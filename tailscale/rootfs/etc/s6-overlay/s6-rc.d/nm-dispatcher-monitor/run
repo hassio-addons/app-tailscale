@@ -60,8 +60,9 @@ do
       # And wait a little on inaccessibility
       # Note: This logic is nearly identical with wait-for-local-network, but that is called after startup (induced by SU),
       # and tests interface availability, while this script runs after network change, and tests SU availability
+      # (this checks the networking api availability only, it doesn't require a default interface).
       wait_counter=0
-      while ! eval "bashio::api.supervisor GET /network/interface/default/info false &> /dev/null ${LOG_FD}> /dev/null" || \
+      while ! eval "bashio::api.supervisor GET /network/info false &> /dev/null ${LOG_FD}> /dev/null" || \
         ! eval "bashio::api.supervisor GET /addons/self/options/config false &> /dev/null ${LOG_FD}> /dev/null"
       do
         if (( wait_counter++ == WAIT_COUNT )); then

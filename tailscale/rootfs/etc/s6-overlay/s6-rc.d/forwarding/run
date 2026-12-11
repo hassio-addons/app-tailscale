@@ -21,7 +21,12 @@ exec 4<>"${LISTENER_QUEUE}"
 # Startup/readiness trigger
 echo 'init' > "${LISTENER_QUEUE}"
 
-setup-forwarding-to-host
+if ! eval "bashio::api.supervisor GET /network/interface/default/info false &> /dev/null ${LOG_FD}> /dev/null"; then
+  bashio::log.error \
+    "The host has no primary (default) interface, can't forward incoming tailnet connections to the host."
+else
+  setup-forwarding-to-host
+fi
 
 while IFS= read -r -u 4 action
 do

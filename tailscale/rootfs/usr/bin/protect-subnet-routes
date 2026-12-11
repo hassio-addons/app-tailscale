@@ -16,6 +16,8 @@ if ! [[ "${1-}" =~ ^(test)?$ ]]; then
   exit 1
 fi
 
+# Note: this script should be called only, if SU and the primary interface is available
+
 readarray -t routes < <(subnet-routes local)
 if [[ "${1-}" == "test" ]]; then
   printf "%s" "${routes[@]/%/$'\n'}"

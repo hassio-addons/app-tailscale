@@ -44,20 +44,21 @@ if ! [[ "${1-}" =~ ^(test)?$ ]]; then
   exit 1
 fi
 
-# Load Tailscale's local IP addresses from cache
-if ! from_address_ipv4="$(<"${TAILSCALE_ADDRESS_IPV4_CACHE}")" || \
-  ! from_address_ipv6="$(<"${TAILSCALE_ADDRESS_IPV6_CACHE}")" || \
-  ( bashio::var.is_empty "${from_address_ipv4-}" && bashio::var.is_empty "${from_address_ipv6-}" )
-then
-  bashio::exit.nok "Failed to load cached tailscale addresses"
-fi
+# Note: this script can be called even when setup-forwarding-to-host script wasn't called previously
 
-if [[ "${1-}" == "test" ]]; then
-  remove_forwarding "iptables" "PREROUTING" "" "32" "${from_address_ipv4}" "" "test"
-  remove_forwarding "ip6tables" "PREROUTING" "" "128" "${from_address_ipv6}" "" "test"
+# Load Tailscale's local IP addresses from cache
+from_address_ipv4="$(cat "${TAILSCALE_ADDRESS_IPV4_CACHE}" 2>/dev/null || true)"
+from_address_ipv6="$(cat "${TAILSCALE_ADDRESS_IPV6_CACHE}" 2>/dev/null || true)"
+if bashio::var.is_empty "${from_address_ipv4}" && bashio::var.is_empty "${from_address_ipv6}"; then
+  bashio::log.warning "Failed to load cached tailscale addresses"
 else
-  remove_forwarding "iptables" "PREROUTING" "IPv4" "32" "${from_address_ipv4}" "incoming"
-  remove_forwarding "ip6tables" "PREROUTING" "IPv6" "128" "${from_address_ipv6}" "incoming"
-  remove_forwarding "iptables" "OUTPUT" "IPv4" "32" "${from_address_ipv4}" "local"
-  remove_forwarding "ip6tables" "OUTPUT" "IPv6" "128" "${from_address_ipv6}" "local"
+  if [[ "${1-}" == "test" ]]; then
+    remove_forwarding "iptables" "PREROUTING" "" "32" "${from_address_ipv4}" "" "test"
+    remove_forwarding "ip6tables" "PREROUTING" "" "128" "${from_address_ipv6}" "" "test"
+  else
+    remove_forwarding "iptables" "PREROUTING" "IPv4" "32" "${from_address_ipv4}" "incoming"
+    remove_forwarding "ip6tables" "PREROUTING" "IPv6" "128" "${from_address_ipv6}" "incoming"
+    remove_forwarding "iptables" "OUTPUT" "IPv4" "32" "${from_address_ipv4}" "local"
+    remove_forwarding "ip6tables" "OUTPUT" "IPv6" "128" "${from_address_ipv6}" "local"
+  fi
 fi

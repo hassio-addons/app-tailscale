@@ -21,6 +21,10 @@ exec 4<>"${LISTENER_QUEUE}"
 # Startup/readiness trigger
 echo 'init' > "${LISTENER_QUEUE}"
 
+if ! eval "bashio::api.supervisor GET /network/interface/default/info false &> /dev/null ${LOG_FD}> /dev/null"; then
+  bashio::exit.nok "The host has no primary (default) interface. Halting app to prevent network loss."
+fi
+
 protect-subnet-routes
 
 while IFS= read -r -u 4 action

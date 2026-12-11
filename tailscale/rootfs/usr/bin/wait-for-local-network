@@ -17,6 +17,6 @@ while ! eval "bashio::api.supervisor GET /network/interface/default/info false &
   bashio::log.info "Waiting for the local network (default Home Assistant interface) to be ready..."
   sleep $WAIT_DELAY
 done
-if (( wait_counter != 0 && wait_counter <= WAIT_COUNT )); then
+if (( wait_counter != 0 )); then
   bashio::log.info "Local network is ready"
 fi

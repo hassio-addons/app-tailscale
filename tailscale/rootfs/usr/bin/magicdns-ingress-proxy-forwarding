@@ -262,29 +262,28 @@ case "${1-}-${2-}" in
     ;;
   remove-forwarding)
     # Load Tailscale's local IP addresses from cache
-    if ! tailscale_address_ipv4="$(<"${TAILSCALE_ADDRESS_IPV4_CACHE}")" || \
-      ! tailscale_address_ipv6="$(<"${TAILSCALE_ADDRESS_IPV6_CACHE}")" || \
-      ( bashio::var.is_empty "${tailscale_address_ipv4-}" && bashio::var.is_empty "${tailscale_address_ipv6-}" )
-    then
-      bashio::exit.nok "Failed to load cached tailscale addresses"
-    fi
-
-    if bashio::var.has_value "${tailscale_address_ipv4}"; then
-      remove_forwarding "iptables" "PREROUTING" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "${tailscale_address_ipv4}" "${2}" "incoming"
-      remove_forwarding "iptables" "OUTPUT" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "${tailscale_address_ipv4}" "${2}" "local"
-      remove_forwarding "iptables" "OUTPUT" "IPv4" "32" "${MAGIC_DNS_IPV4}" "5553" "${MAGIC_DNS_IPV4}" "${2}" "local"
-      remove_accepting "iptables" "IPv4" "32" "${MAGIC_DNS_IPV4}"
-    elif bashio::var.true "${hassio_ipv4_enabled}"; then
-      s6-svc -DwD /run/service/magicdns-ingress-ipv4-udp-proxy
-      s6-svc -DwD /run/service/magicdns-ingress-ipv4-tcp-proxy
-      remove_accepting "iptables" "IPv4" "32" "${MAGIC_DNS_IPV4}"
-      remove_local_route "${MAGIC_DNS_IPV4}"
-    fi
-    if bashio::var.has_value "${tailscale_address_ipv6}"; then
-      remove_forwarding "ip6tables" "PREROUTING" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[${tailscale_address_ipv6}]" "${2}" "incoming"
-      remove_forwarding "ip6tables" "OUTPUT" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[${tailscale_address_ipv6}]" "${2}" "local"
-      remove_forwarding "ip6tables" "OUTPUT" "IPv6" "128" "${MAGIC_DNS_IPV6}" "5553" "[${MAGIC_DNS_IPV6}]" "${2}" "local"
-      remove_accepting "ip6tables" "IPv6" "128" "${MAGIC_DNS_IPV6}"
+    tailscale_address_ipv4="$(cat "${TAILSCALE_ADDRESS_IPV4_CACHE}" 2>/dev/null || true)"
+    tailscale_address_ipv6="$(cat "${TAILSCALE_ADDRESS_IPV6_CACHE}" 2>/dev/null || true)"
+    if bashio::var.is_empty "${tailscale_address_ipv4}" && bashio::var.is_empty "${tailscale_address_ipv6}"; then
+      bashio::log.warning "Failed to load cached tailscale addresses"
+    else
+      if bashio::var.has_value "${tailscale_address_ipv4}"; then
+        remove_forwarding "iptables" "PREROUTING" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "${tailscale_address_ipv4}" "${2}" "incoming"
+        remove_forwarding "iptables" "OUTPUT" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "${tailscale_address_ipv4}" "${2}" "local"
+        remove_forwarding "iptables" "OUTPUT" "IPv4" "32" "${MAGIC_DNS_IPV4}" "5553" "${MAGIC_DNS_IPV4}" "${2}" "local"
+        remove_accepting "iptables" "IPv4" "32" "${MAGIC_DNS_IPV4}"
+      elif bashio::var.true "${hassio_ipv4_enabled}"; then
+        s6-svc -DwD /run/service/magicdns-ingress-ipv4-udp-proxy
+        s6-svc -DwD /run/service/magicdns-ingress-ipv4-tcp-proxy
+        remove_accepting "iptables" "IPv4" "32" "${MAGIC_DNS_IPV4}"
+        remove_local_route "${MAGIC_DNS_IPV4}"
+      fi
+      if bashio::var.has_value "${tailscale_address_ipv6}"; then
+        remove_forwarding "ip6tables" "PREROUTING" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[${tailscale_address_ipv6}]" "${2}" "incoming"
+        remove_forwarding "ip6tables" "OUTPUT" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[${tailscale_address_ipv6}]" "${2}" "local"
+        remove_forwarding "ip6tables" "OUTPUT" "IPv6" "128" "${MAGIC_DNS_IPV6}" "5553" "[${MAGIC_DNS_IPV6}]" "${2}" "local"
+        remove_accepting "ip6tables" "IPv6" "128" "${MAGIC_DNS_IPV6}"
+      fi
     fi
     ;;
   *)

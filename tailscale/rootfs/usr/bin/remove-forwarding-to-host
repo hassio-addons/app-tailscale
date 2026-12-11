@@ -54,13 +54,13 @@ if bashio::var.is_empty "${from_address_ipv4}" && bashio::var.is_empty "${from_a
 else
   if [[ "${1-}" == "test" ]]; then
     remove_forwarding "iptables" "PREROUTING" "" "32" "${from_address_ipv4}" "" "test"
-    remove_forwarding "ip6tables" "PREROUTING" "" "128" "${from_address_ipv6}" "" "test"
     remove_forwarding "iptables" "OUTPUT" "" "32" "${from_address_ipv4}" "" "test"
+    remove_forwarding "ip6tables" "PREROUTING" "" "128" "${from_address_ipv6}" "" "test"
     remove_forwarding "ip6tables" "OUTPUT" "" "128" "${from_address_ipv6}" "" "test"
   else
     remove_forwarding "iptables" "PREROUTING" "IPv4" "32" "${from_address_ipv4}" "incoming"
-    remove_forwarding "ip6tables" "PREROUTING" "IPv6" "128" "${from_address_ipv6}" "incoming"
     remove_forwarding "iptables" "OUTPUT" "IPv4" "32" "${from_address_ipv4}" "local"
+    remove_forwarding "ip6tables" "PREROUTING" "IPv6" "128" "${from_address_ipv6}" "incoming"
     remove_forwarding "ip6tables" "OUTPUT" "IPv6" "128" "${from_address_ipv6}" "local"
   fi
 fi

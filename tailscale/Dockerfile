@@ -40,8 +40,10 @@ COPY rootfs /
 HEALTHCHECK \
     CMD healthcheck
 
-# S6 Overlay stage 2 hook
-ENV S6_STAGE2_HOOK=/etc/s6-overlay/scripts/stage2_hook.sh
+# Environment variables
+ENV \
+    S6_STAGE2_HOOK=/etc/s6-overlay/scripts/stage2_hook.sh \
+    LOG_FORMAT="{LEVEL}: {MESSAGE}"
 
 # Build arguments
 ARG BUILD_ARCH

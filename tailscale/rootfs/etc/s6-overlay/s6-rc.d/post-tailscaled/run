@@ -40,9 +40,11 @@ fi
 if bashio::config.true "advertise_exit_node" && \
   bashio::config.has_value "exit_node"
 then
-  bashio::exit.nok \
-    "You can't advertise this device as an exit node and at the same time specify an exit node to use." \
+  bashio::log.fatal \
+    "You can't advertise this device as an exit node and at the same time specify an exit node $(bashio::config "exit_node") to use."
+  bashio::log.fatal \
     "Please check your configuration based on the app's documentation under \"Option: advertise_exit_node\" and \"Option: exit_node\"."
+  bashio::exit.nok
 fi
 
 # Advertise as exit node when explicitly enabled
@@ -153,7 +155,7 @@ if interface=$( \
 then
   bashio::log.info "Enabling UDP GRO for forwarding on ${interface}"
   if ! ethtool -K "${interface}" rx-udp-gro-forwarding on rx-gro-list off; then
-    bashio::log.error "Enabling UDP GRO failed"
+    log-error-with-banner "Enabling UDP GRO failed"
   fi
 fi
 
@@ -169,9 +171,16 @@ fi
 
 # Warn about key expiration
 if keyexpiry=$(/opt/tailscale status --self=true --peers=false --json | jq -rce '.Self.KeyExpiry'); then
-  bashio::log.warning "The connection's key will expire on: ${keyexpiry}"
-  bashio::log.warning "Consider disabling key expiry to avoid losing connection to your Home Assistant device."
-  bashio::log.warning "Please check your configuration based on the app's documentation under the \"Configuration\" section."
+  keyexpiry="${keyexpiry:0:10} ${keyexpiry:11:8} UTC"
+
+  bashio::log.warning \
+    "The connection's key will expire on: ${keyexpiry}"
+  bashio::log.warning \
+    "Consider disabling key expiry to avoid losing connection to your Home Assistant device."
+  bashio::log.warning \
+    "You can use the Machines page (https://login.tailscale.com/admin/machines) of Tailscale's admin console to disable key expiry."
+  bashio::log.warning \
+    "Please check your configuration based on the app's documentation under the \"Configuration\" section."
 fi
 
 # Warn about colliding subnet routes if non-userspace networking and accepting routes are enabled

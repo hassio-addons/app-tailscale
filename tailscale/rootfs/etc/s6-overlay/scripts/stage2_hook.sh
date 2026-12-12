@@ -19,6 +19,8 @@ readonly MAGIC_DNS_IPV4="100.100.100.100"
 readonly MAGIC_DNS_IPV6="fd7a:115c:a1e0::53"
 declare dns
 declare invalid_dns_config
+declare target
+declare invalid_services_config
 
 # Load app options, even deprecated one to upgrade
 options=$(bashio::app.options)
@@ -42,7 +44,7 @@ fi
 if bashio::var.has_value "${proxy_and_funnel_port}"; then
     bashio::try bashio::app.option 'share_on_port' "^${proxy_and_funnel_port}"
     if bashio::try.failed; then
-        bashio::log.error "The proxy_and_funnel_port option value '${proxy_and_funnel_port}' is invalid, proxy_and_funnel_port option is dropped, using default port."
+        log-error-with-banner "The proxy_and_funnel_port option value '${proxy_and_funnel_port}' is invalid, proxy_and_funnel_port option is dropped, using default port."
     else
         bashio::log.info "Successfully migrated proxy_and_funnel_port option to share_on_port: ${proxy_and_funnel_port}"
     fi
@@ -66,8 +68,8 @@ tags=$(bashio::jq "${options}" '.tags | select(.!=null)')
 if bashio::var.has_value "${tags}"; then
     bashio::try bashio::app.option 'advertise_tags' "^${tags}"
     if bashio::try.failed; then
-        bashio::log.error "The tags option value is invalid, tags option is dropped, using default no advertise_tags."
-        bashio::log.error "The invalid tags option value is: '${tags}'"
+        log-error-with-banner "The tags option value is invalid, tags option is dropped, using default no advertise_tags."
+        log-error-with-banner "The invalid tags option value is: '${tags}'"
     else
         bashio::log.info "Successfully renamed tags option to advertise_tags"
     fi
@@ -99,7 +101,7 @@ if bashio::var.has_value "${advertise_routes}" && \
 then
     bashio::log.info "Migrating advertise_routes option, replacing \"local_subnets\" with the actual values"
     if ! wait-for-local-network; then
-        bashio::log.error \
+        log-error-with-banner \
             "The local network is temporarily down, can't get local subnet information, can't migrate to actual values." \
             "You have to add the local subnets to the advertise_routes option manually."
         # Keep only user defined other subnets
@@ -147,7 +149,7 @@ always_use_derp=$(bashio::jq "${options}" '.always_use_derp | select(.!=null)')
 if bashio::var.has_value "${always_use_derp}"; then
     bashio::try bashio::app.option 'tweaks.always_use_derp' "^${always_use_derp}"
     if bashio::try.failed; then
-        bashio::log.error "The always_use_derp option migration failed, always_use_derp option '${always_use_derp}' is dropped, using default disabled."
+        log-error-with-banner "The always_use_derp option migration failed, always_use_derp option '${always_use_derp}' is dropped, using default disabled."
     else
         bashio::log.info "Successfully migrated always_use_derp option to tweaks.always_use_derp"
     fi
@@ -158,23 +160,79 @@ fi
 # This is identical with the check in init-magicdns-proxies/run
 # This check is to modify the configuration to prevent the check in init-magicdns-proxies/run from stopping the app startup
 invalid_dns_config="false"
+messages=()
 for dns in $(bashio::dns.locals); do
     if bashio::var.equals "${dns}" "dns://${MAGIC_DNS_IPV4}" || \
         bashio::var.equals "${dns}" "dns://${MAGIC_DNS_IPV6}"
     then
-        bashio::log.error \
+        log-error-with-banner \
             "Do not configure MagicDNS's IP address (${dns:6}) as DNS server under Settings -> System -> Network"
         invalid_dns_config="true"
     fi
 done
 if bashio::var.true "${invalid_dns_config}"; then
-    bashio::log.error \
-        "Due to invalid networking DNS configuration, userspace_networking option will be enabled to disable MagicDNS"
-    bashio::log.error \
+    log-error-with-banner \
         "Please check your configuration based on the app's documentation under the \"DNS\" section"
-    bashio::log.error \
+
+    log-error-with-banner \
+        "Due to invalid networking DNS configuration, userspace_networking option will be enabled to disable MagicDNS"
+    log-error-with-banner \
+        "Refresh Home Assistant's UI (web page) to reflect the configuration change!"
+    log-error-with-banner \
         "After the issue is fixed you can disable userspace_networking option again and restart the app"
+
     bashio::app.option 'userspace_networking' '^true'
+fi
+
+# Check exit node configuration
+# This is identical with the check in post-tailscaled/run
+# This check is to modify the configuration to prevent the check in post-tailscaled/run from stopping the app startup
+if bashio::config.true "advertise_exit_node" && \
+    bashio::config.has_value "exit_node"
+then
+    log-error-with-banner \
+        "You can't advertise this device as an exit node and at the same time specify an exit node $(bashio::config "exit_node") to use."
+    log-error-with-banner \
+        "Please check your configuration based on the app's documentation under \"Option: advertise_exit_node\" and \"Option: exit_node\"."
+
+    log-error-with-banner \
+        "Due to invalid exit node configuration, exit_node option will be disabled"
+    log-error-with-banner \
+        "Refresh Home Assistant's UI (web page) to reflect the configuration change!"
+    log-error-with-banner \
+        "After the issue is fixed you can enable exit_node option again and restart the app"
+
+    bashio::app.option 'exit_node'
+fi
+
+# Check IPv6 addresses in targets for services service
+# This check is to disable services service to prevent it from stopping the app startup
+invalid_services_config=false
+messages=()
+for target in $(bashio::config 'services' \
+| jq -rcM '.target' \
+| { grep -E '^[^:]+://\[[^]]+\]:\d+$' || true ;} \
+| sed -nr 's/^[^:]+:\/\/\[([^]]+)\]:\d+$/\1/p')
+do
+    # This basically checks the IPv6 format
+    if ! ipcalc -c "${target}/128" &>/dev/null; then
+        message="Invalid IPv6 address [${target}] in services' target option"
+        messages+=("**${message}!**")
+        log-error-with-banner "${message}"
+        invalid_services_config="true"
+    fi
+done
+if bashio::var.true "${invalid_services_config}"; then
+    log-error-with-banner \
+        "Please check your configuration based on the app's documentation under \"Option: services\""
+
+    log-error-with-banner \
+        "Due to invalid target configuration, the services reconfiguration functionality will be disabled"
+    log-error-with-banner \
+        "After the issue is fixed you can restart the app"
+
+    rm /etc/s6-overlay/user-bundles.d/user/contents.d/services
+    mv /etc/s6-overlay/s6-rc.d/share-homeassistant/dependencies.d/services /etc/s6-overlay/s6-rc.d/share-homeassistant/dependencies.d/post-tailscaled
 fi
 
 # MagicDNS related service dependencies:

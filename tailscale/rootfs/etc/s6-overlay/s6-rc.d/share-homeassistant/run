@@ -32,9 +32,11 @@ fi
 if ! /opt/tailscale status --self=true --peers=false --json \
   | jq -rce '.Self.CapMap | has("https")' > /dev/null;
 then
-  bashio::exit.nok \
-    "Tailscale's HTTPS support is disabled." \
+  bashio::log.fatal \
+    "Tailscale's HTTPS support is disabled."
+  bashio::log.fatal \
     "Please check your configuration based on the app's documentation under \"Option: share_homeassistant\"."
+  bashio::exit.nok
 fi
 
 # Check if Funnel is available
@@ -42,9 +44,11 @@ if bashio::config.equals 'share_homeassistant' 'funnel'; then
   if ! /opt/tailscale status --self=true --peers=false --json \
     | jq -rce '.Self.CapMap | has("funnel")' > /dev/null;
   then
-    bashio::exit.nok \
-      "Tailscale's Funnel support is disabled." \
+    bashio::log.fatal \
+      "Tailscale's Funnel support is disabled."
+    bashio::log.fatal \
       "Please check your configuration based on the app's documentation under \"Option: share_homeassistant\"."
+    bashio::exit.nok
   fi
 fi
 
@@ -92,9 +96,11 @@ if (( 200 != curl_result )); then
 else
   # Test Home Assistant's HTTP/HTTPS reverse proxy configuration
   if (( 200 != $(curl -H "X-Forwarded-For: 127.0.0.1" "${curl_options[@]}") )); then
-    bashio::exit.nok \
-      "Unable to connect to Home Assistant as reverse proxy." \
+    bashio::log.fatal \
+      "Unable to connect to Home Assistant as reverse proxy."
+    bashio::log.fatal \
       "Please check your configuration based on the app's documentation under \"Option: share_homeassistant\"."
+    bashio::exit.nok
   fi
 fi
 

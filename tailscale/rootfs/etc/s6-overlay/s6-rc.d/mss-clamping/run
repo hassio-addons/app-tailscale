@@ -25,7 +25,7 @@ function setup_clamping() {
     # CLAMPING_IPTABLES_OPTIONS is a list of arguments and must word split
     # shellcheck disable=SC2086
     if ! ${cmd} -t mangle -A FORWARD -o ${TAILSCALE_INTERFACE} ${CLAMPING_IPTABLES_OPTIONS}; then
-      bashio::log.error "Setting up clamping is unsuccessful (${ip_version})"
+      log-error-with-banner "Setting up clamping is unsuccessful (${ip_version})"
     fi
   fi
 }

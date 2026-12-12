@@ -180,6 +180,40 @@ if bashio::var.true "${invalid_dns_config}"; then
     bashio::app.option 'userspace_networking' '^true'
 fi
 
+# Check exit node configuration
+# This is identical with the check in post-tailscaled/run
+# This check is to modify the configuration to prevent the check in post-tailscaled/run from stopping the app startup
+if bashio::config.true "advertise_exit_node" && \
+    bashio::config.has_value "exit_node"
+then
+    log-error-with-banner \
+        "You can't advertise this device as an exit node and at the same time specify an exit node $(bashio::config "exit_node") to use." \
+        "Please check your configuration based on the app's documentation under \"Option: advertise_exit_node\" and \"Option: exit_node\"."
+
+    log-error-with-banner \
+        "Due to invalid exit node configuration, exit_node option will be disabled"
+    log-error-with-banner \
+        "Refresh Home Assistant's UI (web page) to reflect the configuration change!" \
+    log-error-with-banner \
+        "After the issue is fixed you can enable exit_node option again and restart the app"
+
+    # Create persistent notification also
+    attributes=$(bashio::var.json \
+        title "Tailscale App" \
+        message "$(printf "%s\n\n" \
+            "**You can't advertise this device as an exit node and at the same time specify an exit node $(bashio::config "exit_node") to use.**" \
+            "Please check your configuration based on the app's documentation under \"Option: advertise_exit_node\" and \"Option: exit_node\"." \
+            "Due to invalid exit node configuration, \`exit_node\` option will be disabled." \
+            "**Refresh Home Assistant's UI (web page) to reflect the configuration change!**" \
+            "After the issue is fixed you can enable \`exit_node\` option again and restart the app.")")
+    if ! api.core POST services/persistent_notification/create "${attributes}" > /dev/null; then
+        log-error-with-banner \
+            "Failed to create persistent notification"
+    fi
+
+    bashio::app.option 'exit_node'
+fi
+
 # MagicDNS related service dependencies:
 #
 #   user

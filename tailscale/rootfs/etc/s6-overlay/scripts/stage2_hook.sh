@@ -228,8 +228,8 @@ for target in $(bashio::config 'services' \
 | sed -nr 's/^[^:]*:\/\/\[([^]]*)\]:\d*$/\1/p')
 do
     # This basically checks the IPv6 format
-    if ! ip -6 route get "${target}"/128 &>/dev/null; then
-        message="Invalid IPv6 address ${target} in services' target option"
+    if ! ipcalc -c "${target}/128" &>/dev/null; then
+        message="Invalid IPv6 address [${target}] in services' target option"
         messages+=("**${message}!**")
         log-error-with-banner "${message}"
         invalid_services_config="true"

@@ -180,6 +180,7 @@ if bashio::var.true "${invalid_dns_config}"; then
         "Refresh Home Assistant's UI (web page) to reflect the configuration change!"
     log-error-with-banner \
         "After the issue is fixed you can disable userspace_networking option again and restart the app"
+
     bashio::app.option 'userspace_networking' '^true'
 fi
 
@@ -200,20 +201,6 @@ then
         "Refresh Home Assistant's UI (web page) to reflect the configuration change!"
     log-error-with-banner \
         "After the issue is fixed you can enable exit_node option again and restart the app"
-
-    # Create persistent notification also
-    attributes=$(bashio::var.json \
-        title "Tailscale App" \
-        message "$(printf "%s\n\n" \
-            "**You can't advertise this device as an exit node and at the same time specify an exit node $(bashio::config "exit_node") to use.**" \
-            "Please check your configuration based on the app's documentation under \"Option: advertise_exit_node\" and \"Option: exit_node\"." \
-            "Due to invalid exit node configuration, \`exit_node\` option will be disabled." \
-            "**Refresh Home Assistant's UI (web page) to reflect the configuration change!**" \
-            "After the issue is fixed you can enable \`exit_node\` option again and restart the app.")")
-    if ! api.core POST services/persistent_notification/create "${attributes}" > /dev/null; then
-        log-error-with-banner \
-            "Failed to create persistent notification"
-    fi
 
     bashio::app.option 'exit_node'
 fi
@@ -243,19 +230,6 @@ if bashio::var.true "${invalid_services_config}"; then
         "Due to invalid target configuration, the services reconfiguration functionality will be disabled"
     log-error-with-banner \
         "After the issue is fixed you can restart the app"
-
-    # Create persistent notification also
-    attributes=$(bashio::var.json \
-        title "Tailscale App" \
-        message "$(printf "%s\n\n" \
-            "${messages[@]}" \
-            "Please check your configuration based on the app's documentation under \"Option: services\"." \
-            "Due to invalid \`target\` configuration, the services reconfiguration functionality will be disabled". \
-            "After the issue is fixed you can restart the app.")")
-    if ! api.core POST services/persistent_notification/create "${attributes}" > /dev/null; then
-        log-error-with-banner \
-            "Failed to create persistent notification"
-    fi
 
     rm /etc/s6-overlay/user-bundles.d/user/contents.d/services
     mv /etc/s6-overlay/s6-rc.d/share-homeassistant/dependencies.d/services /etc/s6-overlay/s6-rc.d/share-homeassistant/dependencies.d/post-tailscaled

@@ -215,7 +215,10 @@ case "${1-}-${2-}" in
     printf "%s" "${tailscale_address_ipv6}" > "${TAILSCALE_ADDRESS_IPV6_CACHE}"
 
     if ! is-xt-owner-supported; then
-      bashio::log.error "Due to missing kernel modul for iptables match (xt_owner filter), can't set up forwarding properly, certificate renewal possibly will fail later"
+      bashio::log.warning \
+        "Due to missing kernel modul for iptables match (xt_owner filter), can't set up forwarding properly, certificate renewal possibly will fail later"
+      bashio::log.warning \
+        "Waiting for new Home Assistant OS release"
       tailscaled_gid=""
     else
       tailscaled_gid=$(getent group tailscaled | cut -d : -f 3)

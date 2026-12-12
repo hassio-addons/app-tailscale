@@ -211,8 +211,8 @@ invalid_services_config=false
 messages=()
 for target in $(bashio::config 'services' \
 | jq -rcM '.target' \
-| { grep -E '^[^:]*://\[[^]]*\]:\d*$' || true ;} \
-| sed -nr 's/^[^:]*:\/\/\[([^]]*)\]:\d*$/\1/p')
+| { grep -E '^[^:]+://\[[^]]+\]:\d+$' || true ;} \
+| sed -nr 's/^[^:]+:\/\/\[([^]]+)\]:\d+$/\1/p')
 do
     # This basically checks the IPv6 format
     if ! ipcalc -c "${target}/128" &>/dev/null; then

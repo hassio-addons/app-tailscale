@@ -12,13 +12,14 @@ RUN \
     apk add --no-cache \
         bind-tools=9.20.30-r0 \
         busctl=255.24-r0 \
+        coreutils=9.11-r0 \
         dnsmasq=2.92_p2-r0 \
         ethtool=7.0-r0 \
         ipcalc=1.0.3-r1 \
         iproute2=7.0.0-r0 \
         iptables=1.8.13-r0 \
         nginx=1.30.9-r0 \
-        coreutils=9.11-r0 \
+        socat=1.8.1.3-r0 \
     \
     && ln -sf /sbin/xtables-nft-multi /sbin/ip6tables \
     && ln -sf /sbin/xtables-nft-multi /sbin/iptables \

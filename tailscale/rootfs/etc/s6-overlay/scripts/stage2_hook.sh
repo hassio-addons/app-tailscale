@@ -19,6 +19,8 @@ readonly MAGIC_DNS_IPV4="100.100.100.100"
 readonly MAGIC_DNS_IPV6="fd7a:115c:a1e0::53"
 declare dns
 declare invalid_dns_config
+declare target
+declare invalid_services_config
 
 # Load app options, even deprecated one to upgrade
 options=$(bashio::app.options)
@@ -158,6 +160,7 @@ fi
 # This is identical with the check in init-magicdns-proxies/run
 # This check is to modify the configuration to prevent the check in init-magicdns-proxies/run from stopping the app startup
 invalid_dns_config="false"
+messages=()
 for dns in $(bashio::dns.locals); do
     if bashio::var.equals "${dns}" "dns://${MAGIC_DNS_IPV4}" || \
         bashio::var.equals "${dns}" "dns://${MAGIC_DNS_IPV6}"
@@ -213,6 +216,49 @@ then
     fi
 
     bashio::app.option 'exit_node'
+fi
+
+# Check IPv6 addresses in  for services service
+# This check is to disable services service to prevent it from stopping the app startup
+invalid_services_config=false
+messages=()
+for target in $(bashio::config 'services' \
+| jq -rcM '.target' \
+| { grep -E "^[^:]*://\[[^]]*\]:\d*$" || true ;} \
+| sed -nr 's/^[^:]*:\/\/\[([^]]*)\]:\d*$/\1/p')
+do
+    # This basically checks the IPv6 format
+    if ! ip -6 route get "${target}"/128 &>/dev/null; then
+        message="Invalid IPv6 address ${target} in services target option"
+        messages+=("**${message}!**")
+        log-error-with-banner "${message}"
+        invalid_services_config="true"
+    fi
+done
+if bashio::var.true "${invalid_services_config}"; then
+    log-error-with-banner \
+        "Please check your configuration based on the app's documentation under \"Option: services\"."
+
+    log-error-with-banner \
+        "Due to invalid target configuration, the services service will be disabled"
+    log-error-with-banner \
+        "After the issue is fixed you can restart the app"
+
+    # Create persistent notification also
+    attributes=$(bashio::var.json \
+        title "Tailscale App" \
+        message "$(printf "%s\n\n" \
+            "${messages[@]}" \
+            "Please check your configuration based on the app's documentation under \"Option: services\"." \
+            "Due to invalid \`target\` configuration, the services service will be disabled" \
+            "After the issue is fixed you can restart the app.")")
+    if ! api.core POST services/persistent_notification/create "${attributes}" > /dev/null; then
+        log-error-with-banner \
+            "Failed to create persistent notification"
+    fi
+
+    rm /etc/s6-overlay/user-bundles.d/user/contents.d/services
+    mv /etc/s6-overlay/s6-rc.d/share-homeassistant/dependencies.d/services /etc/s6-overlay/s6-rc.d/share-homeassistant/dependencies.d/post-tailscaled
 fi
 
 # MagicDNS related service dependencies:

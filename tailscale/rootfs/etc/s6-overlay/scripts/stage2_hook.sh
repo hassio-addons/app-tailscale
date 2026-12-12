@@ -218,18 +218,18 @@ then
     bashio::app.option 'exit_node'
 fi
 
-# Check IPv6 addresses in  for services service
+# Check IPv6 addresses in targets for services service
 # This check is to disable services service to prevent it from stopping the app startup
 invalid_services_config=false
 messages=()
 for target in $(bashio::config 'services' \
 | jq -rcM '.target' \
-| { grep -E "^[^:]*://\[[^]]*\]:\d*$" || true ;} \
+| { grep -E '^[^:]*://\[[^]]*\]:\d*$' || true ;} \
 | sed -nr 's/^[^:]*:\/\/\[([^]]*)\]:\d*$/\1/p')
 do
     # This basically checks the IPv6 format
     if ! ip -6 route get "${target}"/128 &>/dev/null; then
-        message="Invalid IPv6 address ${target} in services target option"
+        message="Invalid IPv6 address ${target} in services' target option"
         messages+=("**${message}!**")
         log-error-with-banner "${message}"
         invalid_services_config="true"
@@ -237,10 +237,10 @@ do
 done
 if bashio::var.true "${invalid_services_config}"; then
     log-error-with-banner \
-        "Please check your configuration based on the app's documentation under \"Option: services\"."
+        "Please check your configuration based on the app's documentation under \"Option: services\""
 
     log-error-with-banner \
-        "Due to invalid target configuration, the services service will be disabled"
+        "Due to invalid target configuration, the services reconfiguration functionality will be disabled"
     log-error-with-banner \
         "After the issue is fixed you can restart the app"
 
@@ -250,7 +250,7 @@ if bashio::var.true "${invalid_services_config}"; then
         message "$(printf "%s\n\n" \
             "${messages[@]}" \
             "Please check your configuration based on the app's documentation under \"Option: services\"." \
-            "Due to invalid \`target\` configuration, the services service will be disabled" \
+            "Due to invalid \`target\` configuration, the services reconfiguration functionality will be disabled". \
             "After the issue is fixed you can restart the app.")")
     if ! api.core POST services/persistent_notification/create "${attributes}" > /dev/null; then
         log-error-with-banner \

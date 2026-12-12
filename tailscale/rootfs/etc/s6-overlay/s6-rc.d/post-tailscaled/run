@@ -169,9 +169,16 @@ fi
 
 # Warn about key expiration
 if keyexpiry=$(/opt/tailscale status --self=true --peers=false --json | jq -rce '.Self.KeyExpiry'); then
-  bashio::log.warning "The connection's key will expire on: ${keyexpiry}"
-  bashio::log.warning "Consider disabling key expiry to avoid losing connection to your Home Assistant device."
-  bashio::log.warning "Please check your configuration based on the app's documentation under the \"Configuration\" section."
+  keyexpiry="${keyexpiry:0:10} ${keyexpiry:11:8} UTC"
+
+  bashio::log.warning \
+    "The connection's key will expire on: ${keyexpiry}"
+  bashio::log.warning \
+    "Consider disabling key expiry to avoid losing connection to your Home Assistant device."
+  bashio::log.warning \
+    "You can use the Machines page (https://login.tailscale.com/admin/machines) of Tailscale's admin console to disable key expiry."
+  bashio::log.warning \
+    "Please check your configuration based on the app's documentation under the \"Configuration\" section."
 fi
 
 # Warn about colliding subnet routes if non-userspace networking and accepting routes are enabled

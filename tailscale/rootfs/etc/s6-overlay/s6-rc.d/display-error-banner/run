@@ -1,0 +1,14 @@
+#!/command/with-contenv bashio
+# shellcheck shell=bash
+# ==============================================================================
+# Home Assistant Community App: Tailscale
+# Display banner after app start if error happened during startup
+# ==============================================================================
+
+if bashio::fs.file_exists /run/display_error_banner; then
+  bashio::log.magenta '***************************************************************************'
+  bashio::log.magenta ' Errors occurred during app startup.'
+  bashio::log.magenta ' The app is running with reduced functionality to preserve the connection.'
+  bashio::log.magenta ' Please check the log above for details!'
+  bashio::log.magenta '***************************************************************************'
+fi

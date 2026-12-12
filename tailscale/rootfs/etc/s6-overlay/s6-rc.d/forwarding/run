@@ -22,7 +22,7 @@ exec 4<>"${LISTENER_QUEUE}"
 echo 'init' > "${LISTENER_QUEUE}"
 
 if ! eval "bashio::api.supervisor GET /network/interface/default/info false &> /dev/null ${LOG_FD}> /dev/null"; then
-  bashio::log.error \
+  log-error-with-banner \
     "The host has no primary (default) interface, can't forward incoming tailnet connections to the host."
 else
   setup-forwarding-to-host

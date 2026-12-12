@@ -68,12 +68,12 @@ if ! bashio::fs.file_exists "/data/services_import_is_done"; then
       | { "name": $name, "port": $port,                "target-type": .key, "target": .value })' \
     -e)
   then
-    bashio::log.error \
+    log-error-with-banner \
       "There are currently configured Tailscale Services that can't be imported to the new services option."
-    bashio::log.error \
+    log-error-with-banner \
       "These configurations are NOT kept: the affected service hosts are cleared and re-advertised below" \
       "from the services option only. The JSON logged here is the only record of them."
-    bashio::log.error \
+    log-error-with-banner \
       "To keep them, add matching entries to the services option and restart the app."
     jq -C <<<"${non_importable_services}"
   fi
@@ -159,9 +159,9 @@ if ! bashio::fs.file_exists "/data/services_import_is_done"; then
   else
     bashio::try bashio::app.option 'services' "^$(bashio::jq "${configured_services[*]}" '.' -s)"
     if bashio::try.failed; then
-      bashio::log.error \
+      log-error-with-banner \
         "Tailscale Services configuration can't be imported to the new services option"
-      bashio::log.error \
+      log-error-with-banner \
         "The currently advertised service hosts are NOT kept, they are cleared below." \
         "You have to manually configure the services option based on the JSON logged above."
       # Reread configured services

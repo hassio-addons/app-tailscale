@@ -185,9 +185,11 @@ if bashio::jq "${configured_services[*]}" '.protocol | select(.|IN("https","tls-
   ! /opt/tailscale status --self=true --peers=false --json \
     | jq -rce '.Self.CapMap | has("https")' > /dev/null;
 then
-  bashio::exit.nok \
-    "Tailscale's HTTPS support is disabled." \
+  bashio::log.fatal \
+    "Tailscale's HTTPS support is disabled."
+  bashio::log.fatal \
     "Please check your configuration based on the app's documentation under \"Option: services\"."
+  bashio::exit.nok
 fi
 
 # Build a list of unique configured service names

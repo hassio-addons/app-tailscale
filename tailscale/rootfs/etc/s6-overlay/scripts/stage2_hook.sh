@@ -187,7 +187,8 @@ if bashio::config.true "advertise_exit_node" && \
     bashio::config.has_value "exit_node"
 then
     log-error-with-banner \
-        "You can't advertise this device as an exit node and at the same time specify an exit node $(bashio::config "exit_node") to use." \
+        "You can't advertise this device as an exit node and at the same time specify an exit node $(bashio::config "exit_node") to use."
+    log-error-with-banner \
         "Please check your configuration based on the app's documentation under \"Option: advertise_exit_node\" and \"Option: exit_node\"."
 
     log-error-with-banner \

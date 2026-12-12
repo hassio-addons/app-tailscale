@@ -8,4 +8,4 @@ if ! bashio::fs.file_exists /run/display_error_banner; then
   touch /run/display_error_banner
 fi
 
-bashio::log.error $*
+bashio::log.error "$*"

@@ -174,7 +174,7 @@ if bashio::var.true "${invalid_dns_config}"; then
     log-error-with-banner \
         "Due to invalid networking DNS configuration, userspace_networking option will be enabled to disable MagicDNS"
     log-error-with-banner \
-        "Refresh Home Assistant's UI (web page) to reflect the configuration change!" \
+        "Refresh Home Assistant's UI (web page) to reflect the configuration change!"
     log-error-with-banner \
         "After the issue is fixed you can disable userspace_networking option again and restart the app"
     bashio::app.option 'userspace_networking' '^true'
@@ -194,7 +194,7 @@ then
     log-error-with-banner \
         "Due to invalid exit node configuration, exit_node option will be disabled"
     log-error-with-banner \
-        "Refresh Home Assistant's UI (web page) to reflect the configuration change!" \
+        "Refresh Home Assistant's UI (web page) to reflect the configuration change!"
     log-error-with-banner \
         "After the issue is fixed you can enable exit_node option again and restart the app"
 

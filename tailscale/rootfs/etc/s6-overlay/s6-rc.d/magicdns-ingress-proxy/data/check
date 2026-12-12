@@ -12,8 +12,9 @@ readonly MAGIC_DNS_IPV6="fd7a:115c:a1e0::53"
 
 declare result
 
-# The shellcheck is false alarm
+# The shellchecks are false alarm
 # shellcheck disable=SC1083
+# shellcheck disable=SC2337
 # In case of ipv6-only tailnet, the socat ipv4->ipv6 udp and tcp proxies are started by the forwarding config script
 { { result=$(dig "@${MAGIC_DNS_IPV4}" readiness.ingress.tailscale.app A +short +notcp 2>/dev/null) && [[ -n "${result}" ]] } && \
   { result=$(dig "@${MAGIC_DNS_IPV4}" readiness.ingress.tailscale.app A +short +tcp   2>/dev/null) && [[ -n "${result}" ]] } } && \

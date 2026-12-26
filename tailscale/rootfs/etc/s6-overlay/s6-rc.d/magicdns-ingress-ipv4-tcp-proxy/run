@@ -21,5 +21,4 @@ declare tailscale_address_ipv6
 tailscale_address_ipv6="$(</run/magicdns-ingress-proxy.tailscale_address_ipv6.cache)"
 
 # Note: 100.100.100.100 has to be added to local table already
-exec socat "TCP4-LISTEN:53,bind=${MAGIC_DNS_IPV4},reuseaddr,fork" "TCP6:[${tailscale_address_ipv6}]:${dnsmasq_ingress_port}" \
-  2> >(awk '{sub(/^[0-9]{4}\/[0-9]{2}\/[0-9]{2} [0-9:]+ /, ""); print; fflush()}')
+exec socat "TCP4-LISTEN:53,bind=${MAGIC_DNS_IPV4},reuseaddr,fork" "TCP6:[${tailscale_address_ipv6}]:${dnsmasq_ingress_port}" 2>&1

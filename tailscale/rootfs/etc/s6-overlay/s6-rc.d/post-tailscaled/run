@@ -176,11 +176,21 @@ if keyexpiry=$(/opt/tailscale status --self=true --peers=false --json | jq -rce 
   bashio::log.warning \
     "The connection's key will expire on: ${keyexpiry}"
   bashio::log.warning \
-    "Consider disabling key expiry to avoid losing connection to your Home Assistant device."
+    "Consider disabling key expiry to avoid losing connection to your Home Assistant device"
   bashio::log.warning \
-    "You can use the Machines page (https://login.tailscale.com/admin/machines) of Tailscale's admin console to disable key expiry."
+    "You can use the Machines page (https://login.tailscale.com/admin/machines) of Tailscale's admin console to disable key expiry"
   bashio::log.warning \
-    "Please check your configuration based on the app's documentation under the \"Configuration\" section."
+    "Please check your configuration based on the app's documentation under the \"Configuration\" section"
+fi
+
+# Warn about disabled watchdog
+if bashio::var.false "$(bashio::app.watchdog)"; then
+  bashio::log.warning \
+    "The app's Watchdog is disabled"
+  bashio::log.warning \
+    "Consider enabling Watchdog on the app's Info tab"
+  bashio::log.warning \
+    "Please check your configuration based on the app's documentation under the \"Configuration\" section"
 fi
 
 # Warn about colliding subnet routes if non-userspace networking and accepting routes are enabled

@@ -215,20 +215,24 @@ case "${1-}-${2-}" in
     printf "%s" "${tailscale_address_ipv6}" > "${TAILSCALE_ADDRESS_IPV6_CACHE}"
 
     if ! is-xt-owner-supported; then
-      log-error-with-banner "Due to missing kernel module for iptables match (xt_owner filter), can't set up MagicDNS ingress proxy forwarding properly, certificate renewal will fail later"
-      log-error-with-banner "Please update Home Assistant OS to 19.0 or later release"
+      bashio::log.warning "Due to missing kernel module for iptables match (xt_owner filter), can't set up MagicDNS ingress proxy forwarding properly"
+      bashio::log.warning "Please update Home Assistant OS to 19.0 as soon as it released"
       tailscaled_gid=""
     else
       tailscaled_gid=$(getent group tailscaled | cut -d : -f 3)
     fi
 
+    iptables -t nat -I OUTPUT 1 -p udp --dport "${3}" -j ACCEPT
+    iptables -t nat -I OUTPUT 2 -p tcp --dport "${3}" -j ACCEPT
     if bashio::var.has_value "${tailscale_address_ipv4}"; then
       setup_forwarding "iptables" "A" "OUTPUT" "" "" "udp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "5553" "${MAGIC_DNS_IPV4}" "53" "${2}" "local"
       setup_forwarding "iptables" "A" "OUTPUT" "" "" "tcp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "5553" "${MAGIC_DNS_IPV4}" "53" "${2}" "local"
       setup_accepting "iptables" "udp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "sport"
       setup_accepting "iptables" "tcp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "sport"
-      setup_forwarding "iptables" "A" "OUTPUT" "" "${tailscaled_gid}" "udp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "${tailscale_address_ipv4}" "${3}" "${2}" "local"
-      setup_forwarding "iptables" "A" "OUTPUT" "" "${tailscaled_gid}" "tcp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "${tailscale_address_ipv4}" "${3}" "${2}" "local"
+      if bashio::var.has_value "${tailscaled_gid}"; then
+        setup_forwarding "iptables" "A" "OUTPUT" "" "${tailscaled_gid}" "udp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "${tailscale_address_ipv4}" "${3}" "${2}" "local"
+        setup_forwarding "iptables" "A" "OUTPUT" "" "${tailscaled_gid}" "tcp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "${tailscale_address_ipv4}" "${3}" "${2}" "local"
+      fi
       if bashio::var.true "${hassio_ipv4_enabled}"; then
         setup_forwarding "iptables" "A" "PREROUTING" "hassio" "" "udp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "${tailscale_address_ipv4}" "${3}" "${2}" "incoming"
         setup_forwarding "iptables" "A" "PREROUTING" "hassio" "" "tcp" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "${tailscale_address_ipv4}" "${3}" "${2}" "incoming"
@@ -247,8 +251,12 @@ case "${1-}-${2-}" in
       setup_forwarding "ip6tables" "A" "OUTPUT" "" "" "tcp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "5553" "[${MAGIC_DNS_IPV6}]" "53" "${2}" "local"
       setup_accepting "ip6tables" "udp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "sport"
       setup_accepting "ip6tables" "tcp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "sport"
-      setup_forwarding "ip6tables" "A" "OUTPUT" "" "${tailscaled_gid}" "udp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[${tailscale_address_ipv6}]" "${3}" "${2}" "local"
-      setup_forwarding "ip6tables" "A" "OUTPUT" "" "${tailscaled_gid}" "tcp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[${tailscale_address_ipv6}]" "${3}" "${2}" "local"
+      ip6tables -t nat -I OUTPUT 1 -p udp --dport "${3}" -j ACCEPT
+      ip6tables -t nat -I OUTPUT 2 -p tcp --dport "${3}" -j ACCEPT
+      if bashio::var.has_value "${tailscaled_gid}"; then
+        setup_forwarding "ip6tables" "A" "OUTPUT" "" "${tailscaled_gid}" "udp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[${tailscale_address_ipv6}]" "${3}" "${2}" "local"
+        setup_forwarding "ip6tables" "A" "OUTPUT" "" "${tailscaled_gid}" "tcp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[${tailscale_address_ipv6}]" "${3}" "${2}" "local"
+      fi
       if bashio::var.true "${hassio_ipv6_enabled}"; then
         setup_forwarding "ip6tables" "A" "PREROUTING" "hassio" "" "udp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[${tailscale_address_ipv6}]" "${3}" "${2}" "incoming"
         setup_forwarding "ip6tables" "A" "PREROUTING" "hassio" "" "tcp" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[${tailscale_address_ipv6}]" "${3}" "${2}" "incoming"
@@ -268,6 +276,12 @@ case "${1-}-${2-}" in
     if bashio::var.is_empty "${tailscale_address_ipv4}" && bashio::var.is_empty "${tailscale_address_ipv6}"; then
       bashio::log.warning "Failed to load cached tailscale addresses"
     else
+      declare dnsmasq_ingress_port=
+      dnsmasq_ingress_port=$(cat /run/dnsmasq_ingress_port 2>/dev/null || true)
+      if bashio::var.has_value "${dnsmasq_ingress_port}"; then
+        iptables -t nat -D OUTPUT -p udp --dport "${dnsmasq_ingress_port}" -j ACCEPT || true
+        iptables -t nat -D OUTPUT -p tcp --dport "${dnsmasq_ingress_port}" -j ACCEPT || true
+      fi
       if bashio::var.has_value "${tailscale_address_ipv4}"; then
         remove_forwarding "iptables" "PREROUTING" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "${tailscale_address_ipv4}" "${2}" "incoming"
         remove_forwarding "iptables" "OUTPUT" "IPv4" "32" "${MAGIC_DNS_IPV4}" "53" "${tailscale_address_ipv4}" "${2}" "local"
@@ -281,6 +295,10 @@ case "${1-}-${2-}" in
       fi
       if bashio::var.has_value "${tailscale_address_ipv6}"; then
         remove_forwarding "ip6tables" "PREROUTING" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[${tailscale_address_ipv6}]" "${2}" "incoming"
+        if bashio::var.has_value "${dnsmasq_ingress_port}"; then
+          ip6tables -t nat -D OUTPUT -p udp --dport "${dnsmasq_ingress_port}" -j ACCEPT || true
+          ip6tables -t nat -D OUTPUT -p tcp --dport "${dnsmasq_ingress_port}" -j ACCEPT || true
+        fi
         remove_forwarding "ip6tables" "OUTPUT" "IPv6" "128" "${MAGIC_DNS_IPV6}" "53" "[${tailscale_address_ipv6}]" "${2}" "local"
         remove_forwarding "ip6tables" "OUTPUT" "IPv6" "128" "${MAGIC_DNS_IPV6}" "5553" "[${MAGIC_DNS_IPV6}]" "${2}" "local"
         remove_accepting "ip6tables" "IPv6" "128" "${MAGIC_DNS_IPV6}"

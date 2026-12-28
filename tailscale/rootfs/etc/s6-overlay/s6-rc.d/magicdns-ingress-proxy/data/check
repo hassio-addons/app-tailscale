@@ -8,15 +8,27 @@ set -o pipefail
 shopt -s inherit_errexit
 
 readonly MAGIC_DNS_IPV4="100.100.100.100"
-readonly MAGIC_DNS_IPV6="fd7a:115c:a1e0::53"
 
 declare result
+
+declare dnsmasq_ingress_port
+[[ -s /run/dnsmasq_ingress_port ]] || exit 1
+dnsmasq_ingress_port=$(</run/dnsmasq_ingress_port)
+
+declare tailscale_address_ipv4 tailscale_address_ipv6
+[[ -f /run/magicdns-ingress-proxy.tailscale_address_ipv4.cache ]] || exit 1
+[[ -f /run/magicdns-ingress-proxy.tailscale_address_ipv6.cache ]] || exit 1
+tailscale_address_ipv4="$(</run/magicdns-ingress-proxy.tailscale_address_ipv4.cache)"
+tailscale_address_ipv6="$(</run/magicdns-ingress-proxy.tailscale_address_ipv6.cache)"
 
 # The shellchecks are false alarm
 # shellcheck disable=SC1083
 # shellcheck disable=SC2337
 # In case of ipv6-only tailnet, the socat ipv4->ipv6 udp and tcp proxies are started by the forwarding config script
-{ { result=$(dig "@${MAGIC_DNS_IPV4}" readiness.ingress.tailscale.app A +short +notcp 2>/dev/null) && [[ -n "${result}" ]] } && \
-  { result=$(dig "@${MAGIC_DNS_IPV4}" readiness.ingress.tailscale.app A +short +tcp   2>/dev/null) && [[ -n "${result}" ]] } } && \
+{ { [[ -n "${tailscale_address_ipv4}" ]] && \
+    { result=$(dig "@${tailscale_address_ipv4}" -p "${dnsmasq_ingress_port}" readiness.ingress.tailscale.app A +short 2>/dev/null) && [[ -n "${result}" ]] } } || \
+  { [[ -z "${tailscale_address_ipv4}" ]] && \
+    { result=$(dig "@${MAGIC_DNS_IPV4}" readiness.ingress.tailscale.app A +short +notcp 2>/dev/null) && [[ -n "${result}" ]] } && \
+    { result=$(dig "@${MAGIC_DNS_IPV4}" readiness.ingress.tailscale.app A +short +tcp   2>/dev/null) && [[ -n "${result}" ]] } } } && \
 { ! ip -6 -o addr show dev tailscale0 scope global 2>/dev/null | grep -q 'inet6 ' || \
-  { result=$(dig "@${MAGIC_DNS_IPV6}" readiness.ingress.tailscale.app AAAA +short 2>/dev/null) && [[ -n "${result}" ]] } }
+  { result=$(dig "@${tailscale_address_ipv6}" -p "${dnsmasq_ingress_port}" readiness.ingress.tailscale.app AAAA +short 2>/dev/null) && [[ -n "${result}" ]] } }

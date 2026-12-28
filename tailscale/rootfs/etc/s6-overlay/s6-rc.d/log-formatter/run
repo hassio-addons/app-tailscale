@@ -1,0 +1,8 @@
+#!/command/with-contenv bashio
+# shellcheck shell=bash
+# ==============================================================================
+# Home Assistant Community App: Tailscale
+# Runs a log formatter awk
+# ==============================================================================
+
+exec awk '{sub(/^[0-9]{4}\/[0-9]{2}\/[0-9]{2} [0-9:]+ /, ""); print; fflush()}'

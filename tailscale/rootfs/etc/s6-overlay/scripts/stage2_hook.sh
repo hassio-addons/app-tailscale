@@ -209,10 +209,11 @@ fi
 # This check is to disable services service to prevent it from stopping the app startup
 invalid_services_config=false
 messages=()
-for target in $(bashio::config 'services' \
-| jq -rcM '.target' \
-| { grep -E '^[^:]+://\[[^]]+\]:\d+$' || true ;} \
-| sed -nE 's/^[^:]+:\/\/\[([^]]+)\]:\d+$/\1/p')
+for target in $( \
+    bashio::config 'services' \
+    | jq -rcM '.target' \
+    | { grep -E '^[^:]+://\[[^]]+\]:\d+$' || true ;} \
+    | sed -nE 's/^[^:]+:\/\/\[([^]]+)\]:\d+$/\1/p')
 do
     # This basically checks the IPv6 format
     if ! ipcalc -c "${target}/128" &>/dev/null; then

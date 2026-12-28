@@ -17,5 +17,4 @@ options+=(--readonly)
 
 # Run Tailscale
 exec s6-notifyoncheck -d -s 500 -w 500 -n 0 \
-  /opt/tailscale web "${options[@]}" \
-  2> >(awk '{sub(/^[0-9]{4}\/[0-9]{2}\/[0-9]{2} [0-9:]+ /, ""); print; fflush()}')
+  /opt/tailscale web "${options[@]}" 2>&1

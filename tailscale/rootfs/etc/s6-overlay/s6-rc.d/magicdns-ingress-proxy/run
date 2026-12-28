@@ -40,6 +40,7 @@ do
     bashio::exit.nok "Can't find free port for MagicDNS ingress proxy"
   fi
 done
+printf '%s' "${dnsmasq_ingress_port}" > /run/dnsmasq_ingress_port
 
 options+=(--no-hosts)
 options+=(--no-resolv)

@@ -32,8 +32,10 @@ however, it is nice to know where you need to go later on.
 1. Check the logs of the "Tailscale" app to see if everything went well.
 1. Open the Web UI of the "Tailscale" app to complete authentication and
    couple your Home Assistant instance with your Tailscale account.
+
    **Note:** Some browsers don't work with this step. It is recommended to
    complete this step on a desktop or laptop computer using the Chrome browser.
+
 1. Check the logs of the "Tailscale" app again, to see if everything went
    well.
 1. Done!
@@ -47,6 +49,16 @@ Logging in to Tailscale, you can configure your Tailscale network right from
 their interface.
 
 https://console.tailscale.com/
+
+Consider enabling Watchdog on the app's Info tab. Then Home Assistant restarts
+the app not only when it crashes, but also when it reports itself unhealthy 3
+times in a row, checked every 30s. The app is unhealthy if Tailscale loses its
+connection to the control servers for over 5 minutes, or can't connect within an
+hour after a (re)start.
+
+**Note:** _The app can't detect broken DERP or related features (e.g., Funnel)
+while still connected to the control servers. In that case, restart it
+manually._
 
 **Note:** _Remember to restart the app when the configuration is changed._
 
@@ -463,7 +475,7 @@ Try to enable it only, when you experience temporary connection dropouts,
 usually within few minutes after app start that exists for approx. 15 minutes.
 During the dropout you can see repeating `map response long-poll timed out!` log
 entries and the device is shown as disconnected on the [Machines
-page][tailscale_machines] of the admin console. After the dropup you see
+page][tailscale_machines] of the admin console. After the dropout you see
 `forcing port 443 dial due to recent noise dial` log entry, the app reconnects
 and usually remains connected, though not always. The root cause is unknown. In
 this case enabling this option can eliminate the temporary dropout.
@@ -498,7 +510,7 @@ app behavior.
 **Note:** If you access Home Assistant directly via the tailnet, without using
 Serve or Funnel (ie. without using `share_homeassistant` or `services` options):
 
-- If you access Home Assistant with it's tailnet address (IP or url), and
+- If you access Home Assistant with its tailnet address (IP or url), and
   `userspace_networking` is disabled (default), Home Assistant sees incoming
   traffic originating from the tailnet (100.x.x.x addresses), in this case users
   need "local access only" to be disabled in their settings. Though when
@@ -506,9 +518,9 @@ Serve or Funnel (ie. without using `share_homeassistant` or `services` options):
   originating from the localhost (127.0.0.1), and you don't need to disable
   "local access only".
 
-- On the other hand, if you access Home Assistant with it's LAN address (via
+- On the other hand, if you access Home Assistant with its LAN address (via
   subnet routing), and `snat_subnet_routes` is enabled (default), Home Assistant
-  sees incoming traffic originating from it's LAN IP (whether
+  sees incoming traffic originating from its LAN IP (whether
   `userspace_networking` is enabled or not), and you don't need to disable
   "local access only" in the users' settings.
 

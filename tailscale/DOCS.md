@@ -43,14 +43,15 @@ however, it is nice to know where you need to go later on.
 Consider disabling key expiry to avoid losing connection to your Home Assistant
 device. See [Key expiry][tailscale_info_key_expiry] for more information.
 
-Consider enabling the **Watchdog** option on the [**Info** tab of the app][app].
-When it is enabled, Home Assistant restarts the app if the app stops
-unexpectedly, or if Tailscale loses its connection and can't recover within a
-few minutes. This option is disabled by default.
+Consider enabling Watchdog on the app's Info tab. Then Home Assistant restarts
+the app not only when it crashes, but also when it reports itself unhealthy 3
+times in a row, checked every 30s. The app is unhealthy if Tailscale loses its
+connection to the control servers for over 5 minutes, or can't connect within an
+hour after a (re)start.
 
-**Note:** _The watchdog can't detect when only Tailscale Funnel is unreachable
-from the internet, but your device is still connected to your tailnet. In this
-case, restart the app manually._
+**Note:** _The app can't detect broken DERP or related features (e.g., Funnel)
+while still connected to the control servers. In that case, restart it
+manually._
 
 Logging in to Tailscale, you can configure your Tailscale network right from
 their interface.

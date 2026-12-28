@@ -48,6 +48,16 @@ their interface.
 
 https://console.tailscale.com/
 
+Consider enabling Watchdog on the app's Info tab. Then Home Assistant restarts
+the app not only when it crashes, but also when it reports itself unhealthy 3
+times in a row, checked every 30s. The app is unhealthy if Tailscale loses its
+connection to the control servers for over 5 minutes, or can't connect within an
+hour after a (re)start.
+
+**Note:** _The app can't detect broken DERP or related features (e.g., Funnel)
+while still connected to the control servers. In that case, restart it
+manually._
+
 **Note:** _Remember to restart the app when the configuration is changed._
 
 **Note:** _This is just an example, not even the default, don't copy and paste

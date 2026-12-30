@@ -44,7 +44,8 @@ for dns in $(bashio::dns.locals); do
   fi
 done
 if bashio::var.true "${invalid_dns_config}"; then
-  bashio::exit.nok
+  bashio::exit.nok \
+    "Please check your configuration based on the app's documentation under the \"DNS\" section"
 fi
 
 # This is necessary to prevent accessing MagicDNS before the ingress proxy starts up

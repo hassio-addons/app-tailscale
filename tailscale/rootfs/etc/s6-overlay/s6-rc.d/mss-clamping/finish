@@ -16,7 +16,7 @@ function remove_clamping() {
   for interface in $( \
     ${cmd} -t mangle -S FORWARD \
     | { grep -E "^-A FORWARD -o tailscale\d ${CLAMPING_IPTABLES_OPTIONS}$" || true ;} \
-    | sed -nr 's/^.*?-o\s(\S+)\s.*$/\1/p')
+    | sed -nE 's/^.*?-o\s(\S+)\s.*$/\1/p')
   do
     bashio::log.info "Removing the MSS clamping for interface ${interface} (${ip_version})"
     # CLAMPING_IPTABLES_OPTIONS is a list of arguments and must word split

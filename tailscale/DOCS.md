@@ -32,8 +32,10 @@ however, it is nice to know where you need to go later on.
 1. Check the logs of the "Tailscale" app to see if everything went well.
 1. Open the Web UI of the "Tailscale" app to complete authentication and
    couple your Home Assistant instance with your Tailscale account.
+
    **Note:** Some browsers don't work with this step. It is recommended to
    complete this step on a desktop or laptop computer using the Chrome browser.
+
 1. Check the logs of the "Tailscale" app again, to see if everything went
    well.
 1. Done!
@@ -47,6 +49,16 @@ Logging in to Tailscale, you can configure your Tailscale network right from
 their interface.
 
 https://console.tailscale.com/
+
+Consider enabling Watchdog on the app's Info tab. Then Home Assistant restarts
+the app not only when it crashes, but also when it reports itself unhealthy 3
+times in a row, checked every 30s. The app is unhealthy if Tailscale loses its
+connection to the control servers for over 5 minutes, or can't connect within an
+hour after a (re)start.
+
+**Note:** _The app can't detect broken DERP or related features (e.g., Funnel)
+while still connected to the control servers. In that case, restart it
+manually._
 
 **Note:** _Remember to restart the app when the configuration is changed._
 
@@ -65,7 +77,6 @@ advertise_routes:                       # the default is [] (an empty list), her
 advertise_tags:                         # the default is [] (an empty list), here are some examples:
   - tag:example
   - tag:homeassistant
-always_use_derp: false
 exit_node: 100.101.102.103              # this is optional, i.e. it is missing by default
 log_suppression: true
 log_upload: false
@@ -89,6 +100,9 @@ taildrive:
   share: false
   ssl: false
 taildrop: false
+tweaks:
+  always_use_derp: false
+  force_noise_443: false
 userspace_networking: false
 ```
 
@@ -185,20 +199,6 @@ This option allows you to specify specific tags for this Tailscale instance.
 They need to start with `tag:`.
 
 More information: [Tags][tailscale_info_tags]
-
-### Option: `always_use_derp`
-
-When enabled forces all peer communication over DERP by disabling the use of
-UDP.
-
-This option is disabled by default.
-
-Basically you will never want to enable this option. Try to enable it only, when
-you experience that connections to your Home Assistant device regularly freeze
-(even when you can ping the device, the web page or the Home Assistant app is
-unresponsive), and you have to reload the web page or force stop the Home
-Assistant app to make them work again. The root cause can be that your ISP
-erroneously drops UDP packets on certain conditions.
 
 ### Option: `exit_node`
 
@@ -344,9 +344,9 @@ Port 443 is used by default.
 
 ### Option: `services`
 
-This option allows you to advertise other local services running on this device
-as Tailscale Services. Each service needs a name, a local target address,
-furthermore a protocol, and a port to expose it on.
+This option allows you to advertise services running on this device or on other
+devices on your network as Tailscale Services. Each service needs a name, a
+target address, a protocol, and a port to expose it on.
 
 This option is disabled by default.
 
@@ -359,10 +359,12 @@ name.
 
 - The service `name` must include the `svc:` prefix.
 
-- The `target` must be a local address reachable from this app. Use `http://`,
+- The `target` must be reachable from this app and include a port. The host can
+  be an IPv4 address, a bracketed IPv6 address or a DNS hostname. Use `http://`,
   `https://` or `https+insecure://` targets for HTTP/HTTPS protocols, and
   `tcp://` targets for TCP and tls-terminated-tcp protocols, for example
-  `http://127.0.0.1:13378`.
+  `http://127.0.0.1:13378`, `http://192.168.1.100:8080` or
+  `http://[fd00::1]:8080`.
 
 - Supported protocols by which the target will be presented:
 
@@ -444,6 +446,40 @@ This option is disabled by default.
 
 Received files are stored in the `/share/taildrop` directory.
 
+### Option group `tweaks`
+
+Tweakable settings to eliminate specific issues.
+
+### Option: `tweaks.always_use_derp`
+
+When enabled forces all peer communication over DERP by disabling the use of
+UDP.
+
+This option is disabled by default.
+
+Basically you will never want to enable this option. Try to enable it only, when
+you experience that connections to your Home Assistant device regularly freeze
+(even when you can ping the device, the web page or the Home Assistant app is
+unresponsive), and you have to reload the web page or force stop the Home
+Assistant app to make them work again. The root cause can be that your ISP
+erroneously drops UDP packets on certain conditions.
+
+### Option: `tweaks.force_noise_443`
+
+When enabled forces the controlclient noise dialer to always use port 443 HTTPS
+connections to the controlplane and do not try the port 80 HTTP fast path.
+
+This option is disabled by default.
+
+Try to enable it only, when you experience temporary connection dropouts,
+usually within few minutes after app start that exists for approx. 15 minutes.
+During the dropout you can see repeating `map response long-poll timed out!` log
+entries and the device is shown as disconnected on the [Machines
+page][tailscale_machines] of the admin console. After the dropout you see
+`forcing port 443 dial due to recent noise dial` log entry, the app reconnects
+and usually remains connected, though not always. The root cause is unknown. In
+this case enabling this option can eliminate the temporary dropout.
+
 ### Option: `userspace_networking`
 
 When enabled, Tailscale will not create a `tailscale0` network interface on your
@@ -474,7 +510,7 @@ app behavior.
 **Note:** If you access Home Assistant directly via the tailnet, without using
 Serve or Funnel (ie. without using `share_homeassistant` or `services` options):
 
-- If you access Home Assistant with it's tailnet address (IP or url), and
+- If you access Home Assistant with its tailnet address (IP or url), and
   `userspace_networking` is disabled (default), Home Assistant sees incoming
   traffic originating from the tailnet (100.x.x.x addresses), in this case users
   need "local access only" to be disabled in their settings. Though when
@@ -482,9 +518,9 @@ Serve or Funnel (ie. without using `share_homeassistant` or `services` options):
   originating from the localhost (127.0.0.1), and you don't need to disable
   "local access only".
 
-- On the other hand, if you access Home Assistant with it's LAN address (via
+- On the other hand, if you access Home Assistant with its LAN address (via
   subnet routing), and `snat_subnet_routes` is enabled (default), Home Assistant
-  sees incoming traffic originating from it's LAN IP (whether
+  sees incoming traffic originating from its LAN IP (whether
   `userspace_networking` is enabled or not), and you don't need to disable
   "local access only" in the users' settings.
 
@@ -524,6 +560,10 @@ More information: [What is 100.100.100.100][tailscale_info_quad100],
    `ha dns reset` and `ha dns restart` commands both. This server list is
    additional and queried before the DNS servers specified in Network settings
    above. This configuration is persistent, you have to execute it only once._
+
+   **Note:** _In case of an IPv6-only tailnet, the app provides a DNS proxy on
+   100.100.100.100 for the IPv6-only MagicDNS, to make it accessible for
+   IPv4-only DNSs, like Home Assistant's internal DNS._
 
 **Note:** The only difference compared to the general Tailscale experience, is
 that you always have to use the fully qualified domain name instead of only the

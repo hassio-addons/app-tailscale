@@ -9,16 +9,9 @@ readonly service="${1}"
 # Note: This service is started by magicdns-ingress-proxy-forwarding
 
 readonly MAGIC_DNS_IPV4="100.100.100.100"
+readonly MAGIC_DNS_IPV6="fd7a:115c:a1e0::53"
 
 bashio::log.info "Service ${service} starting..."
 
-declare dnsmasq_ingress_port
-[[ -s /run/dnsmasq_ingress_port ]] || exit 1
-dnsmasq_ingress_port=$(</run/dnsmasq_ingress_port)
-
-declare tailscale_address_ipv6
-[[ -s /run/magicdns-ingress-proxy.tailscale_address_ipv6.cache ]] || exit 1
-tailscale_address_ipv6="$(</run/magicdns-ingress-proxy.tailscale_address_ipv6.cache)"
-
 # Note: 100.100.100.100 has to be added to local table already
-exec socat -T 60 "UDP4-LISTEN:53,bind=${MAGIC_DNS_IPV4},reuseaddr,fork" "UDP6:[${tailscale_address_ipv6}]:${dnsmasq_ingress_port}" 2>&1
+exec socat -T 60 "UDP4-LISTEN:53,bind=${MAGIC_DNS_IPV4},reuseaddr,fork" "UDP6:[${MAGIC_DNS_IPV6}]:53" 2>&1

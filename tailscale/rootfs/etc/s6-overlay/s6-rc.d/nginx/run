@@ -2,7 +2,7 @@
 # shellcheck shell=bash
 # ==============================================================================
 # Home Assistant Community App: Tailscale
-# Runs the Nginx daemon
+# Runs the NGINX daemon
 # ==============================================================================
 
 # Generate Ingress configuration
@@ -13,6 +13,6 @@ bashio::var.json \
         -template /etc/nginx/templates/ingress.gtpl \
         -out /etc/nginx/servers/ingress.conf
 
-bashio::log.info "Starting NGinx..."
+bashio::log.info "Starting NGINX..."
 exec s6-notifyoncheck -d -s 500 -w 500 -n 0 \
   nginx

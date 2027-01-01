@@ -16,41 +16,40 @@ declare local_addresses_to_setup
 mkfifo "${LISTENER_QUEUE}"
 
 # Pin it to prevent closing it by other processes
-exec 4<>"${LISTENER_QUEUE}"
+exec 4<> "${LISTENER_QUEUE}"
 
 # Startup/readiness trigger
 echo 'init' > "${LISTENER_QUEUE}"
 
 if ! eval "bashio::api.supervisor GET /network/interface/default/info false &> /dev/null ${LOG_FD}> /dev/null"; then
-  log-error-with-banner \
-    "The host has no primary (default) interface, can't forward incoming tailnet connections to the host."
+    log-error-with-banner \
+        "The host has no primary (default) interface, can't forward incoming tailnet connections to the host."
 else
-  setup-forwarding-to-host
+    setup-forwarding-to-host
 fi
 
-while IFS= read -r -u 4 action
-do
-  # Due to race with nm-dispatcher-monitor, it's possible that the init event is not the first in the queue
-  if bashio::var.false "${readiness_reported}"; then
-    echo "" >&3
-    exec 3>&-
-    readiness_reported=true
-  fi
-  case "${action}" in
-    up|down)
-      bashio::log.info "Handling Network Manager action ${action} in forwarding service"
-      remove-forwarding-to-host
-      setup-forwarding-to-host
-      ;;
-    dhcp4-change|dhcp6-change|reapply)
-      # Do anything only when the addresses are really changed
-      local_addresses_to_remove="$(remove-forwarding-to-host test)"
-      local_addresses_to_setup="$(setup-forwarding-to-host test)"
-      if ! bashio::var.equals "${local_addresses_to_remove}" "${local_addresses_to_setup}"; then
-        bashio::log.info "Handling Network Manager action ${action} in forwarding service"
-        remove-forwarding-to-host
-        setup-forwarding-to-host
-      fi
-      ;;
-  esac
+while IFS= read -r -u 4 action; do
+    # Due to race with nm-dispatcher-monitor, it's possible that the init event is not the first in the queue
+    if bashio::var.false "${readiness_reported}"; then
+        echo "" >&3
+        exec 3>&-
+        readiness_reported=true
+    fi
+    case "${action}" in
+        up | down)
+            bashio::log.info "Handling Network Manager action ${action} in forwarding service"
+            remove-forwarding-to-host
+            setup-forwarding-to-host
+            ;;
+        dhcp4-change | dhcp6-change | reapply)
+            # Do anything only when the addresses are really changed
+            local_addresses_to_remove="$(remove-forwarding-to-host test)"
+            local_addresses_to_setup="$(setup-forwarding-to-host test)"
+            if ! bashio::var.equals "${local_addresses_to_remove}" "${local_addresses_to_setup}"; then
+                bashio::log.info "Handling Network Manager action ${action} in forwarding service"
+                remove-forwarding-to-host
+                setup-forwarding-to-host
+            fi
+            ;;
+    esac
 done

@@ -19,33 +19,33 @@ readonly DNSMASQ_BLACK_WHITE_LIST_LOCATION="/run/dnsmasq_black_white_list"
 # Check DNS configuration
 invalid_dns_config="true"
 for dns in $(bashio::dns.servers); do
-  if bashio::var.equals "${dns}" "dns://${MAGIC_DNS_IPV4}" || \
-    bashio::var.equals "${dns}" "dns://${MAGIC_DNS_IPV6}"
-  then
-    invalid_dns_config="false"
-    break
-  fi
+    if bashio::var.equals "${dns}" "dns://${MAGIC_DNS_IPV4}" \
+        || bashio::var.equals "${dns}" "dns://${MAGIC_DNS_IPV6}"
+    then
+        invalid_dns_config="false"
+        break
+    fi
 done
 if bashio::var.true "${invalid_dns_config}"; then
-  bashio::log.notice \
-    "To use MagicDNS in Home Assistant, configure MagicDNS's IP address as DNS server with cli," \
-    "eg. 'ha dns options --servers dns://${MAGIC_DNS_IPV4}'"
-  bashio::log.notice \
-    "Please check your configuration based on the app's documentation under the \"DNS\" section"
+    bashio::log.notice \
+        "To use MagicDNS in Home Assistant, configure MagicDNS's IP address as DNS server with cli," \
+        "eg. 'ha dns options --servers dns://${MAGIC_DNS_IPV4}'"
+    bashio::log.notice \
+        "Please check your configuration based on the app's documentation under the \"DNS\" section"
 fi
 invalid_dns_config="false"
 for dns in $(bashio::dns.locals); do
-  if bashio::var.equals "${dns}" "dns://${MAGIC_DNS_IPV4}" || \
-    bashio::var.equals "${dns}" "dns://${MAGIC_DNS_IPV6}"
-  then
-    bashio::log.fatal \
-      "Do not configure MagicDNS's IP address (${dns:6}) as DNS server under Settings -> System -> Network"
-    invalid_dns_config="true"
-  fi
+    if bashio::var.equals "${dns}" "dns://${MAGIC_DNS_IPV4}" \
+        || bashio::var.equals "${dns}" "dns://${MAGIC_DNS_IPV6}"
+    then
+        bashio::log.fatal \
+            "Do not configure MagicDNS's IP address (${dns:6}) as DNS server under Settings -> System -> Network"
+        invalid_dns_config="true"
+    fi
 done
 if bashio::var.true "${invalid_dns_config}"; then
-  bashio::exit.nok \
-    "Please check your configuration based on the app's documentation under the \"DNS\" section"
+    bashio::exit.nok \
+        "Please check your configuration based on the app's documentation under the \"DNS\" section"
 fi
 
 # This is necessary to prevent accessing MagicDNS before the ingress proxy starts up

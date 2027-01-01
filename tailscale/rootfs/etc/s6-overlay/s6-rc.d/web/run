@@ -17,4 +17,4 @@ options+=(--readonly)
 
 # Run Tailscale
 exec s6-notifyoncheck -d -s 500 -w 500 -n 0 \
-  /opt/tailscale web "${options[@]}" 2>&1
+    /opt/tailscale web "${options[@]}" 2>&1

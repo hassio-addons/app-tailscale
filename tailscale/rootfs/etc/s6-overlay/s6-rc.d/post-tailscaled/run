@@ -29,51 +29,51 @@ options+=(--hostname "$(bashio::info.hostname)")
 
 # Accept magicDNS when explicitly enabled
 if bashio::config.true "accept_dns"; then
-  options+=(--accept-dns)
+    options+=(--accept-dns)
 else
-  options+=(--accept-dns=false)
+    options+=(--accept-dns=false)
 fi
 
 # Accept routes when explicitly enabled
 if bashio::config.true "accept_routes"; then
-  options+=(--accept-routes)
+    options+=(--accept-routes)
 else
-  options+=(--accept-routes=false)
+    options+=(--accept-routes=false)
 fi
 
 # Check exit node configuration
-if bashio::config.true "advertise_exit_node" && \
-  bashio::config.has_value "exit_node"
+if bashio::config.true "advertise_exit_node" \
+    && bashio::config.has_value "exit_node"
 then
-  bashio::log.fatal \
-    "You can't advertise this device as an exit node and at the same time specify an exit node $(bashio::config "exit_node") to use."
-  bashio::log.fatal \
-    "Please check your configuration based on the app's documentation under \"Option: advertise_exit_node\" and \"Option: exit_node\"."
-  bashio::exit.nok
+    bashio::log.fatal \
+        "You can't advertise this device as an exit node and at the same time specify an exit node $(bashio::config "exit_node") to use."
+    bashio::log.fatal \
+        "Please check your configuration based on the app's documentation under \"Option: advertise_exit_node\" and \"Option: exit_node\"."
+    bashio::exit.nok
 fi
 
 # Advertise as exit node when explicitly enabled
 if bashio::config.true "advertise_exit_node"; then
-  options+=(--advertise-exit-node)
+    options+=(--advertise-exit-node)
 else
-  options+=(--advertise-exit-node=false)
+    options+=(--advertise-exit-node=false)
 fi
 
 # Use exit node when explicitly defined
 if bashio::config.has_value "exit_node"; then
-  options+=(--exit-node="$(bashio::config "exit_node")")
-  # The exit-node-allow-lan-access=true is required to access the internal hassio and docker networks also, even when exit node is specified
-  options+=(--exit-node-allow-lan-access=true)
+    options+=(--exit-node="$(bashio::config "exit_node")")
+    # The exit-node-allow-lan-access=true is required to access the internal hassio and docker networks also, even when exit node is specified
+    options+=(--exit-node-allow-lan-access=true)
 else
-  options+=(--exit-node=)
-  options+=(--exit-node-allow-lan-access=false)
+    options+=(--exit-node=)
+    options+=(--exit-node-allow-lan-access=false)
 fi
 
 # Advertise app connector when explicitly enabled
 if bashio::config.true "advertise_connector"; then
-  options+=(--advertise-connector)
+    options+=(--advertise-connector)
 else
-  options+=(--advertise-connector=false)
+    options+=(--advertise-connector=false)
 fi
 
 # Get configured control server
@@ -82,16 +82,16 @@ options+=(--login-server="${login_server}")
 
 # Enable stateful filtering when explicitly enabled
 if bashio::config.true "stateful_filtering"; then
-  options+=(--stateful-filtering)
+    options+=(--stateful-filtering)
 else
-  options+=(--stateful-filtering=false)
+    options+=(--stateful-filtering=false)
 fi
 
 # Enable source NAT when explicitly enabled
 if bashio::config.true "snat_subnet_routes"; then
-  options+=(--snat-subnet-routes)
+    options+=(--snat-subnet-routes)
 else
-  options+=(--snat-subnet-routes=false)
+    options+=(--snat-subnet-routes=false)
 fi
 
 # Get configured tags
@@ -116,35 +116,36 @@ unset IFS
 # - Running
 # Note: {} is used instead of () to achieve && precedence over || without subshell,
 #   subshell would not update the value of nostate_started_timestamp here
-while ! backend_state=$( \
+while ! backend_state=$(
     /opt/tailscale status --json --peers=false --self=false \
-    | jq -rcM '.BackendState') || \
-  [[ ! "${backend_state}" = @(NoState|Stopped|NeedsLogin|NeedsMachineAuth|Running) ]] || \
-  { [[ "${backend_state}" == "NoState" ]] && \
-    (( $(date +"%s") - ${nostate_started_timestamp:=$(date +"%s")} < 30 )) }
+        | jq -rcM '.BackendState'
+) \
+    || [[ ! "${backend_state}" = @(NoState|Stopped|NeedsLogin|NeedsMachineAuth|Running) ]] \
+    || { [[ "${backend_state}" == "NoState" ]] \
+        && (($(date +"%s") - ${nostate_started_timestamp:=$(date +"%s")} < 30)); }
 do
-  sleep 2
+    sleep 2
 done
 
 # Start Tailscale
 # Capture stderr in a variable but write it to the log also
 if ! { error_message=$(/opt/tailscale up "${options[@]}" 2> >(tee /dev/fd/2) 1>&3); } 3>&1; then
-  if [[ $error_message != *"can't change --login-server without --force-reauth"* ]]; then
-    bashio::exit.nok "Unable to start up Tailscale"
-  fi
-  # Execute this only, if tailscale up explicitly complained about this
-  bashio::log.warning "The login server option has changed, forcing reauthentication"
-  options+=(--force-reauth)
-  if ! /opt/tailscale up "${options[@]}"; then
-    bashio::exit.nok "Unable to start up Tailscale"
-  fi
+    if [[ $error_message != *"can't change --login-server without --force-reauth"* ]]; then
+        bashio::exit.nok "Unable to start up Tailscale"
+    fi
+    # Execute this only, if tailscale up explicitly complained about this
+    bashio::log.warning "The login server option has changed, forcing reauthentication"
+    options+=(--force-reauth)
+    if ! /opt/tailscale up "${options[@]}"; then
+        bashio::exit.nok "Unable to start up Tailscale"
+    fi
 fi
 
 # Wait for the network to be available and logged in
 while ! /opt/tailscale status --json --peers=false --self=false \
-  | jq --exit-status '.BackendState == "Running"' > /dev/null
+    | jq --exit-status '.BackendState == "Running"' > /dev/null
 do
-  sleep 2
+    sleep 2
 done
 
 bashio::log.info "Tailscale is running"
@@ -152,84 +153,86 @@ bashio::log.info "Tailscale is running"
 # Linux optimizations for subnet routers and exit nodes
 # Based on: https://tailscale.com/kb/1320/performance-best-practices#linux-optimizations-for-subnet-routers-and-exit-nodes
 # Note: Changes made via ethtool are not persistent and will be lost after the machine shuts down
-if interface=$( \
-  curl -sf --unix-socket /var/run/tailscale/tailscaled.sock http://local-tailscaled.sock/localapi/v0/check-udp-gro-forwarding \
-  | jq -rc '.Warning' \
-  | sed -nE 's/^UDP GRO forwarding is suboptimally configured on (\S+),.*$/\1/p') \
-  && bashio::var.has_value "${interface}";
+if interface=$(
+    curl -sf --unix-socket /var/run/tailscale/tailscaled.sock http://local-tailscaled.sock/localapi/v0/check-udp-gro-forwarding \
+        | jq -rc '.Warning' \
+        | sed -nE 's/^UDP GRO forwarding is suboptimally configured on (\S+),.*$/\1/p'
+) \
+    && bashio::var.has_value "${interface}"
 then
-  bashio::log.info "Enabling UDP GRO for forwarding on ${interface}"
-  if ! ethtool -K "${interface}" rx-udp-gro-forwarding on rx-gro-list off; then
-    log-error-with-banner "Enabling UDP GRO failed"
-  fi
+    bashio::log.info "Enabling UDP GRO for forwarding on ${interface}"
+    if ! ethtool -K "${interface}" rx-udp-gro-forwarding on rx-gro-list off; then
+        log-error-with-banner "Enabling UDP GRO failed"
+    fi
 fi
 
 # Delete previously created persistent tailscale serve configuration ONCE
 # After the app's share-homeassistant (serve and funnel) service is a longrun service, we do not modify the serve state permanently
 # This step can be removed in a later version with the file in the data folder also
 if ! bashio::fs.file_exists "/data/final_serve_reset_is_done"; then
-  if ! /opt/tailscale serve reset; then
-    bashio::exit.nok "Unable to remove previous Tailscale Serve and Funnel settings"
-  fi
-  touch "/data/final_serve_reset_is_done"
+    if ! /opt/tailscale serve reset; then
+        bashio::exit.nok "Unable to remove previous Tailscale Serve and Funnel settings"
+    fi
+    touch "/data/final_serve_reset_is_done"
 fi
 
 # Warn about key expiration
 if keyexpiry=$(/opt/tailscale status --self=true --peers=false --json | jq -rce '.Self.KeyExpiry'); then
-  keyexpiry="${keyexpiry:0:10} ${keyexpiry:11:8} UTC"
+    keyexpiry="${keyexpiry:0:10} ${keyexpiry:11:8} UTC"
 
-  bashio::log.warning \
-    "The connection's key will expire on: ${keyexpiry}"
-  bashio::log.warning \
-    "Consider disabling key expiry to avoid losing connection to your Home Assistant device"
-  bashio::log.warning \
-    "You can use the Machines page (https://login.tailscale.com/admin/machines) of Tailscale's admin console to disable key expiry"
-  bashio::log.warning \
-    "Please check your configuration based on the app's documentation under the \"Configuration\" section"
+    bashio::log.warning \
+        "The connection's key will expire on: ${keyexpiry}"
+    bashio::log.warning \
+        "Consider disabling key expiry to avoid losing connection to your Home Assistant device"
+    bashio::log.warning \
+        "You can use the Machines page (https://login.tailscale.com/admin/machines) of Tailscale's admin console to disable key expiry"
+    bashio::log.warning \
+        "Please check your configuration based on the app's documentation under the \"Configuration\" section"
 fi
 
 # Warn about disabled watchdog
 if bashio::var.false "$(bashio::app.watchdog)"; then
-  bashio::log.warning \
-    "The app's Watchdog is disabled"
-  bashio::log.warning \
-    "Consider enabling Watchdog on the app's Info tab"
-  bashio::log.warning \
-    "Please check your configuration based on the app's documentation under the \"Configuration\" section"
+    bashio::log.warning \
+        "The app's Watchdog is disabled"
+    bashio::log.warning \
+        "Consider enabling Watchdog on the app's Info tab"
+    bashio::log.warning \
+        "Please check your configuration based on the app's documentation under the \"Configuration\" section"
 fi
 
 # Warn about colliding subnet routes if non-userspace networking and accepting routes are enabled
-if bashio::config.false "userspace_networking" && \
-  bashio::config.true "accept_routes";
+if bashio::config.false "userspace_networking" \
+    && bashio::config.true "accept_routes"
 then
-  readarray -t colliding_routes < <( \
-    comm -1 -2 \
-      <(subnet-routes local) \
-      <(/opt/tailscale status --json --peers=true --self=false \
-        | jq -rc '.Peer[] | select(has("PrimaryRoutes")) | .PrimaryRoutes[]' \
-        | sort -u))
-  if (( 0 < ${#colliding_routes[@]} )); then
-    bashio::log.warning \
-      "Currently the following subnets are both present as local subnets" \
-      "and are also routed within your tailnet to other nodes!"
-    bashio::log.warning \
-      "Please reconfigure your subnet routing within your tailnet" \
-      "to prevent current or future collisions."
-  fi
-  for route in "${colliding_routes[@]}"; do
-    bashio::log.warning "  ${route}"
-  done
+    readarray -t colliding_routes < <(
+        comm -1 -2 \
+            <(subnet-routes local) \
+            <(/opt/tailscale status --json --peers=true --self=false \
+                | jq -rc '.Peer[] | select(has("PrimaryRoutes")) | .PrimaryRoutes[]' \
+                | sort -u)
+    )
+    if ((0 < ${#colliding_routes[@]})); then
+        bashio::log.warning \
+            "Currently the following subnets are both present as local subnets" \
+            "and are also routed within your tailnet to other nodes!"
+        bashio::log.warning \
+            "Please reconfigure your subnet routing within your tailnet" \
+            "to prevent current or future collisions."
+    fi
+    for route in "${colliding_routes[@]}"; do
+        bashio::log.warning "  ${route}"
+    done
 fi
 
 # Notify about userspace networking
 if bashio::config.true "userspace_networking"; then
-  bashio::log.notice \
-    "The app uses userspace networking mode."
-  bashio::log.notice \
-    "If you need to access other clients on your tailnet from your Home Assistant instance," \
-    "disable userspace networking mode, that will create a \"tailscale0\" network interface on your host."
-  bashio::log.notice \
-    "Please check your configuration based on the app's documentation under \"Option: userspace_networking\""
+    bashio::log.notice \
+        "The app uses userspace networking mode."
+    bashio::log.notice \
+        "If you need to access other clients on your tailnet from your Home Assistant instance," \
+        "disable userspace networking mode, that will create a \"tailscale0\" network interface on your host."
+    bashio::log.notice \
+        "Please check your configuration based on the app's documentation under \"Option: userspace_networking\""
 fi
 
 # Start everything that needs a login, when the rest of the app has started (-b).
@@ -238,7 +241,7 @@ fi
 s6-rc -b -u change logged-in display-error-banner &
 trap 'kill "$!"; exit 0' TERM
 if ! wait "$!"; then
-  bashio::exit.nok "Unable to start the services that need a login"
+    bashio::exit.nok "Unable to start the services that need a login"
 fi
 trap - TERM
 

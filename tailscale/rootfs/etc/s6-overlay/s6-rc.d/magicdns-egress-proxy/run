@@ -34,21 +34,21 @@ declare dnsmasq_egress_port
 bashio::log.info "Starting MagicDNS egress proxy..."
 
 function dig_hassio_dns() {
-  local type="${1}"
-  dig dns.local.hass.io "${type}" +short \
-    | { grep -Ev '^;|\.$|^$' || true ;} \
-    | head -n 1
+    local type="${1}"
+    dig dns.local.hass.io "${type}" +short \
+        | { grep -Ev '^;|\.$|^$' || true; } \
+        | head -n 1
 }
 
 # Search for unallocated port in case of collision
 dnsmasq_egress_port="${DNSMASQ_EGRESS_DEFAULT_PORT}"
 while netstat -lntu \
-  | awk '{print $4}' \
-  | grep -q ":${dnsmasq_egress_port}$"
+    | awk '{print $4}' \
+    | grep -q ":${dnsmasq_egress_port}$"
 do
-  if ((++dnsmasq_egress_port >= DNSMASQ_EGRESS_DEFAULT_PORT + 1000)); then
-    bashio::exit.nok "Can't find free port for MagicDNS egress proxy"
-  fi
+    if ((++dnsmasq_egress_port >= DNSMASQ_EGRESS_DEFAULT_PORT + 1000)); then
+        bashio::exit.nok "Can't find free port for MagicDNS egress proxy"
+    fi
 done
 
 options+=(--no-hosts)
@@ -66,47 +66,47 @@ options+=(--bind-interfaces)
 options+=(--port="${dnsmasq_egress_port}")
 
 # Hassio DNS's IP addresses
-if ! hassio_dns_ipv4=$(dig_hassio_dns A) || \
-  bashio::var.is_empty "${hassio_dns_ipv4}"
+if ! hassio_dns_ipv4=$(dig_hassio_dns A) \
+    || bashio::var.is_empty "${hassio_dns_ipv4}"
 then
-  bashio::exit.nok "Failed to resolve Home Assistant's IPv4 DNS address"
+    bashio::exit.nok "Failed to resolve Home Assistant's IPv4 DNS address"
 fi
 
 if bashio::var.equals "${MAGICDNS_MODE}" "RESTRICTED"; then
-  # This means "Unrestricted" on egress side, ie. everything except domains in black-white-list are allowed
+    # This means "Unrestricted" on egress side, ie. everything except domains in black-white-list are allowed
 
-  # Black-list
-  readarray -t black_list < "${DNSMASQ_BLACK_WHITE_LIST_LOCATION}"
+    # Black-list
+    readarray -t black_list < "${DNSMASQ_BLACK_WHITE_LIST_LOCATION}"
 
-  # Forward everything to hassio DNS, except the black_list
-  bashio::log.info "MagicDNS egress proxy: forwarding everything to ${hassio_dns_ipv4}${black_list:+, except:}"
-  options+=("--server=${hassio_dns_ipv4}")
-  for domain in "${black_list[@]}"; do
-    bashio::log.info "  ${domain}"
-    options+=("--server=/${domain}/")
-  done
+    # Forward everything to hassio DNS, except the black_list
+    bashio::log.info "MagicDNS egress proxy: forwarding everything to ${hassio_dns_ipv4}${black_list:+, except:}"
+    options+=("--server=${hassio_dns_ipv4}")
+    for domain in "${black_list[@]}"; do
+        bashio::log.info "  ${domain}"
+        options+=("--server=/${domain}/")
+    done
 elif bashio::var.equals "${MAGICDNS_MODE}" "UNRESTRICTED"; then
-  # This means "Restricted" on egress side, ie. only domains in black-white-list are allowed
+    # This means "Restricted" on egress side, ie. only domains in black-white-list are allowed
 
-  # White-list
-  readarray -t white_list < "${DNSMASQ_BLACK_WHITE_LIST_LOCATION}"
+    # White-list
+    readarray -t white_list < "${DNSMASQ_BLACK_WHITE_LIST_LOCATION}"
 
-  # Return NXDOMAIN for everything, except the white_list
-  bashio::log.info "MagicDNS egress proxy: returning NXDOMAIN for everything${white_list:+, except forwarding to ${hassio_dns_ipv4} in case of:}"
-  options+=(--address=/#/)
-  for domain in "${white_list[@]}"; do
-    bashio::log.info "  ${domain}"
-    options+=("--server=/${domain}/${hassio_dns_ipv4}")
-  done
+    # Return NXDOMAIN for everything, except the white_list
+    bashio::log.info "MagicDNS egress proxy: returning NXDOMAIN for everything${white_list:+, except forwarding to ${hassio_dns_ipv4} in case of:}"
+    options+=(--address=/#/)
+    for domain in "${white_list[@]}"; do
+        bashio::log.info "  ${domain}"
+        options+=("--server=/${domain}/${hassio_dns_ipv4}")
+    done
 else
-  bashio::exit.nok "Invalid MAGICDNS_MODE: '${MAGICDNS_MODE}'"
+    bashio::exit.nok "Invalid MAGICDNS_MODE: '${MAGICDNS_MODE}'"
 fi
 
 magicdns-egress-proxy-forwarding setup forwarding "${dnsmasq_egress_port}"
 
 if ! bashio::fs.file_exists "/etc/resolv.for-tailscaled.conf"; then
-  # Overwrite it only on the first service startup
-  echo "nameserver ${DNSMASQ_EGRESS_ADDRESS_IPV4}" > /etc/resolv.for-tailscaled.conf
+    # Overwrite it only on the first service startup
+    echo "nameserver ${DNSMASQ_EGRESS_ADDRESS_IPV4}" > /etc/resolv.for-tailscaled.conf
 fi
 
 # For readiness check
@@ -115,4 +115,4 @@ fi
 options+=(--host-record=readiness.egress.tailscale.app,127.0.0.1,::1,0)
 
 exec s6-notifyoncheck -d -s 500 -w 500 -n 0 \
-  dnsmasq "${options[@]}"
+    dnsmasq "${options[@]}"

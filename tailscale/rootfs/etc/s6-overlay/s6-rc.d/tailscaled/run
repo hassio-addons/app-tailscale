@@ -17,51 +17,51 @@ options+=(--statedir=/data/state)
 
 # Opt out of client log upload to log.tailscale.io
 if bashio::config.false "log_upload"; then
-  options+=(--no-logs-no-support)
+    options+=(--no-logs-no-support)
 fi
 
 # Use configured UDP port
 udp_port=$(bashio::app.port "41641/udp")
 if bashio::var.has_value "${udp_port}"; then
-  options+=("--port=${udp_port}")
+    options+=("--port=${udp_port}")
 fi
 
 # Use userspace networking when explicitly enabled
 if bashio::config.true "userspace_networking"; then
-  options+=(--tun=userspace-networking)
+    options+=(--tun=userspace-networking)
 fi
 
 # If always_use_derp enabled, set TS_DEBUG_ALWAYS_USE_DERP=true
 if bashio::config.true "tweaks.always_use_derp"; then
-  export TS_DEBUG_ALWAYS_USE_DERP=true
-  bashio::log.notice "You have enabled always_use_derp, all traffic will be routed via DERP servers"
+    export TS_DEBUG_ALWAYS_USE_DERP=true
+    bashio::log.notice "You have enabled always_use_derp, all traffic will be routed via DERP servers"
 fi
 
 # If force_noise_443 enabled, set TS_FORCE_NOISE_443=true
 if bashio::config.true "tweaks.force_noise_443"; then
-  export TS_FORCE_NOISE_443=true
-  bashio::log.notice "You have enabled force_noise_443, forcing Tailscale Noise control traffic over port 443"
+    export TS_FORCE_NOISE_443=true
+    bashio::log.notice "You have enabled force_noise_443, forcing Tailscale Noise control traffic over port 443"
 fi
 
-# Configure awk for log supression
+# Configure awk for log suppression
 if bashio::config.true 'log_suppression'; then
-  bashio::log.notice \
-    "Tailscale's log messages will be suppressed after 200 lines, set the app's configuration option \"log_suppression\" to \"false\" to see further logs"
-  awk_program='
+    bashio::log.notice \
+        "Tailscale's log messages will be suppressed after 200 lines, set the app's configuration option \"log_suppression\" to \"false\" to see further logs"
+    awk_program='
     NR<=200 {print; fflush()}
     NR==201 {system("bash -c \"
       source /usr/lib/bashio/bashio.sh;
       bashio::log.notice \\\"Further Tailscale log messages are suppressed, set the app'"'"'s configuration option \\\\\\\"log_suppression\\\\\\\" to \\\\\\\"false\\\\\\\" to see further logs\\\" \" ")}'
-  awk_program="${awk_program//$'\n'/}"
+    awk_program="${awk_program//$'\n'/}"
 fi
 
 # Create tailscaled group
 # Note: Only the group will be changed, processes running with root user won't have restrictions
-if ! getent group tailscaled >/dev/null; then
-  addgroup -S tailscaled
+if ! getent group tailscaled > /dev/null; then
+    addgroup -S tailscaled
 fi
 if ! id -Gn root | tr ' ' '\n' | grep -qx tailscaled; then
-  adduser root tailscaled
+    adduser root tailscaled
 fi
 tailscaled_gid=$(getent group tailscaled | cut -d : -f 3)
 
@@ -69,24 +69,24 @@ tailscaled_gid=$(getent group tailscaled | cut -d : -f 3)
 # If exists, resolv.dnsmasq.conf pointing to the dummy dnsmasq will be mounted in place of the real resolv.conf only for tailscaled
 # This will prevent the DNS at 100.100.100.100 to call back to hassio_dns causing a loop
 if ! bashio::fs.file_exists "/etc/resolv.for-tailscaled.conf"; then
-  # Running the regular way, no resolv.conf replacement
-  if bashio::config.false 'log_suppression' ; then
-    exec s6-notifyoncheck -d -s 500 -w 500 -n 0 \
-      s6-setuidgid "0:${tailscaled_gid}" /opt/tailscaled "${options[@]}"
-  else
-    exec s6-notifyoncheck -d -s 500 -w 500 -n 0 \
-      s6-setuidgid "0:${tailscaled_gid}" /opt/tailscaled "${options[@]}" \
-        2> >(awk "${awk_program}")
-  fi
+    # Running the regular way, no resolv.conf replacement
+    if bashio::config.false 'log_suppression'; then
+        exec s6-notifyoncheck -d -s 500 -w 500 -n 0 \
+            s6-setuidgid "0:${tailscaled_gid}" /opt/tailscaled "${options[@]}"
+    else
+        exec s6-notifyoncheck -d -s 500 -w 500 -n 0 \
+            s6-setuidgid "0:${tailscaled_gid}" /opt/tailscaled "${options[@]}" \
+            2> >(awk "${awk_program}")
+    fi
 else
-  # Using fake resolv.conf
-  bashio::log.info "Using dnsmasq as upstream DNS server for tailscaled"
-  if bashio::config.false 'log_suppression' ; then
-    exec s6-notifyoncheck -d -s 500 -w 500 -n 0 \
-      unshare -m bash -c "mount --bind /etc/resolv.for-tailscaled.conf /etc/resolv.conf; exec s6-setuidgid 0:${tailscaled_gid} /opt/tailscaled $(printf "\"%s\" " "${options[@]}")"
-  else
-    exec s6-notifyoncheck -d -s 500 -w 500 -n 0 \
-      unshare -m bash -c "mount --bind /etc/resolv.for-tailscaled.conf /etc/resolv.conf; exec s6-setuidgid 0:${tailscaled_gid} /opt/tailscaled $(printf "\"%s\" " "${options[@]}")" \
-        2> >(awk "${awk_program}")
-  fi
+    # Using fake resolv.conf
+    bashio::log.info "Using dnsmasq as upstream DNS server for tailscaled"
+    if bashio::config.false 'log_suppression'; then
+        exec s6-notifyoncheck -d -s 500 -w 500 -n 0 \
+            unshare -m bash -c "mount --bind /etc/resolv.for-tailscaled.conf /etc/resolv.conf; exec s6-setuidgid 0:${tailscaled_gid} /opt/tailscaled $(printf "\"%s\" " "${options[@]}")"
+    else
+        exec s6-notifyoncheck -d -s 500 -w 500 -n 0 \
+            unshare -m bash -c "mount --bind /etc/resolv.for-tailscaled.conf /etc/resolv.conf; exec s6-setuidgid 0:${tailscaled_gid} /opt/tailscaled $(printf "\"%s\" " "${options[@]}")" \
+            2> >(awk "${awk_program}")
+    fi
 fi

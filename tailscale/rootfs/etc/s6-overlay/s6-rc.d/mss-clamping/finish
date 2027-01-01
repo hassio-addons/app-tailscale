@@ -9,22 +9,23 @@ readonly CLAMPING_IPTABLES_OPTIONS="-p tcp -m tcp --tcp-flags SYN,RST SYN -j TCP
 
 # In case of non userspace networking, remove the MSS clamping for all advertised subnet's interface
 function remove_clamping() {
-  local cmd="$1"
-  local ip_version="$2"
-  local interface
+    local cmd="$1"
+    local ip_version="$2"
+    local interface
 
-  for interface in $( \
-    ${cmd} -t mangle -S FORWARD \
-    | { grep -E "^-A FORWARD -o tailscale\d ${CLAMPING_IPTABLES_OPTIONS}$" || true ;} \
-    | sed -nE 's/^.*?-o\s(\S+)\s.*$/\1/p')
-  do
-    bashio::log.info "Removing the MSS clamping for interface ${interface} (${ip_version})"
-    # CLAMPING_IPTABLES_OPTIONS is a list of arguments and must word split
-    # shellcheck disable=SC2086
-    if ! ${cmd} -t mangle -D FORWARD -o "${interface}" ${CLAMPING_IPTABLES_OPTIONS}; then
-      bashio::log.warning "Removing clamping is unsuccessful (${ip_version})"
-    fi
-  done
+    for interface in $(
+        ${cmd} -t mangle -S FORWARD \
+            | { grep -E "^-A FORWARD -o tailscale\d ${CLAMPING_IPTABLES_OPTIONS}$" || true; } \
+            | sed -nE 's/^.*?-o\s(\S+)\s.*$/\1/p'
+    )
+    do
+        bashio::log.info "Removing the MSS clamping for interface ${interface} (${ip_version})"
+        # CLAMPING_IPTABLES_OPTIONS is a list of arguments and must word split
+        # shellcheck disable=SC2086
+        if ! ${cmd} -t mangle -D FORWARD -o "${interface}" ${CLAMPING_IPTABLES_OPTIONS}; then
+            bashio::log.warning "Removing clamping is unsuccessful (${ip_version})"
+        fi
+    done
 }
 
 remove_clamping "iptables" "IPv4"

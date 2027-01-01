@@ -306,9 +306,9 @@ instead.
 
    - Add "127.0.0.1" to the `Trusted proxies` option.
 
-   Saving the changes restarts Home Assistant. After the restart, confirm the
-   new settings within 5 minutes, otherwise Home Assistant [reverts to the
-   previous settings][http_server_settings].
+   **Note:** Saving the changes restarts Home Assistant, but after the restart,
+   confirm the new settings in the pop-up within 5 minutes, otherwise Home
+   Assistant reverts to the previous settings.
 
 1. Navigate to the [DNS page][tailscale_dns] of the admin console:
    - Choose a tailnet name.
@@ -641,7 +641,6 @@ SOFTWARE.
 [forum]: https://community.home-assistant.io/?u=frenck
 [frenck]: https://github.com/frenck
 [headscale]: https://github.com/juanfont/headscale
-[http_server_settings]: https://www.home-assistant.io/integrations/http/#http-server-settings
 [issue]: https://github.com/hassio-addons/app-tailscale/issues
 [reddit]: https://reddit.com/r/homeassistant
 [releases]: https://github.com/hassio-addons/app-tailscale/releases

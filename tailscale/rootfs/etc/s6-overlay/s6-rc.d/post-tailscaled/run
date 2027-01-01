@@ -2,7 +2,12 @@
 # shellcheck shell=bash
 # ==============================================================================
 # Home Assistant Community App: Tailscale
-# Runs after the machine has been logged in into the Tailscale network
+# Waits until the machine has been logged in into the Tailscale network,
+# and then starts the services in the logged-in bundle
+#
+# A login can take forever, and S6 can't stop the app while it waits for a oneshot
+# or for a longrun to be ready. That's why this is a longrun without a readiness
+# notification, and why S6 doesn't start the logged-in bundle by itself.
 # ==============================================================================
 
 shopt -s extglob
@@ -226,3 +231,16 @@ if bashio::config.true "userspace_networking"; then
   bashio::log.notice \
     "Please check your configuration based on the app's documentation under \"Option: userspace_networking\""
 fi
+
+# Start everything that needs a login, when the rest of the app has started (-b).
+# If the app stops before that, don't leave s6-rc behind: it would start these
+# services after all when S6 has just stopped the others.
+s6-rc -b -u change logged-in display-error-banner &
+trap 'kill "$!"; exit 0' TERM
+if ! wait "$!"; then
+  bashio::exit.nok "Unable to start the services that need a login"
+fi
+trap - TERM
+
+# All done, but S6 starts a longrun again if it ends
+exec s6-pause

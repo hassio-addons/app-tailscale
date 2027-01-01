@@ -232,13 +232,13 @@ if bashio::var.true "${invalid_services_config}"; then
     log-error-with-banner \
         "After the issue is fixed you can restart the app"
 
-    rm /etc/s6-overlay/user-bundles.d/user/contents.d/services
+    rm /etc/s6-overlay/user-bundles.d/logged-in/contents.d/services
     mv /etc/s6-overlay/s6-rc.d/share-homeassistant/dependencies.d/services /etc/s6-overlay/s6-rc.d/share-homeassistant/dependencies.d/post-tailscaled
 fi
 
 # MagicDNS related service dependencies:
 #
-#   user
+#   logged-in
 #   |  ˅
 #   |  magicdns-proxies-reconfigurator
 #   ˅  ˅
@@ -257,15 +257,15 @@ fi
 if bashio::config.true "userspace_networking"
 then
     # Disable MagicDNS egress and ingress proxy related services when userspace_networking is enabled
-    rm /etc/s6-overlay/user-bundles.d/user/contents.d/magicdns-proxies-reconfigurator
-    rm /etc/s6-overlay/user-bundles.d/user/contents.d/magicdns-ingress-proxy
+    rm /etc/s6-overlay/user-bundles.d/logged-in/contents.d/magicdns-proxies-reconfigurator
+    rm /etc/s6-overlay/user-bundles.d/logged-in/contents.d/magicdns-ingress-proxy
     rm /etc/s6-overlay/s6-rc.d/tailscaled/dependencies.d/magicdns-egress-proxy
 elif bashio::config.false "accept_dns" || \
     bashio::config.has_value "exit_node"
 then
     # Disable MagicDNS egress and ingress proxy reconfigurator when userspace_networking is disabled but exit_node is enabled or accept_dns is disabled
     # In these cases the proxy configuration is independent of Tailscale's DNS status
-    rm /etc/s6-overlay/user-bundles.d/user/contents.d/magicdns-proxies-reconfigurator
+    rm /etc/s6-overlay/user-bundles.d/logged-in/contents.d/magicdns-proxies-reconfigurator
 fi
 
 # Disable protect-subnets service when userspace-networking is enabled or accepting routes is disabled
@@ -277,20 +277,20 @@ fi
 
 # Disable forwarding service when userspace-networking is enabled
 if bashio::config.true "userspace_networking"; then
-    rm /etc/s6-overlay/user-bundles.d/user/contents.d/forwarding
+    rm /etc/s6-overlay/user-bundles.d/logged-in/contents.d/forwarding
 fi
 
 # Disable mss-clamping service when userspace-networking is enabled
 if bashio::config.true "userspace_networking"; then
-    rm /etc/s6-overlay/user-bundles.d/user/contents.d/mss-clamping
+    rm /etc/s6-overlay/user-bundles.d/logged-in/contents.d/mss-clamping
 fi
 
 # Disable taildrop service when it has been explicitly disabled
 if bashio::config.false 'taildrop'; then
-    rm /etc/s6-overlay/user-bundles.d/user/contents.d/taildrop
+    rm /etc/s6-overlay/user-bundles.d/logged-in/contents.d/taildrop
 fi
 
 # Disable share-homeassistant service when it has been explicitly disabled
 if bashio::config.equals 'share_homeassistant' 'disabled'; then
-    rm /etc/s6-overlay/user-bundles.d/user/contents.d/share-homeassistant
+    rm /etc/s6-overlay/user-bundles.d/logged-in/contents.d/share-homeassistant
 fi

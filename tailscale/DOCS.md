@@ -301,10 +301,14 @@ instead.
 1. Home Assistant, by default, blocks requests from reverse proxies, like the
    Tailscale Serve. To enable it, go to **Settings** -> **System** ->
    **Network** -> **HTTP server** -> **Reverse proxy** and edit the options
-   below (don't forget to restart Home Assistant after the changes are saved):
+   below:
    - Enable `Trust X-Forwarded-For` option.
 
    - Add "127.0.0.1" to the `Trusted proxies` option.
+
+   **Note:** Saving the changes restarts Home Assistant, but after the restart,
+   confirm the new settings in the pop-up within 5 minutes, otherwise Home
+   Assistant reverts to the previous settings.
 
 1. Navigate to the [DNS page][tailscale_dns] of the admin console:
    - Choose a tailnet name.

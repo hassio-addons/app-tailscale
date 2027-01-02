@@ -5,8 +5,8 @@
 # Enables Tailscale Serve or Funnel feature to share Home Assistant
 # ==============================================================================
 
-readonly WAIT_DELAY=5   # 5s
-readonly WAIT_COUNT=18  # 18*5s = 90s = 1.5m
+readonly WAIT_DELAY=5  # 5s
+readonly WAIT_COUNT=18 # 18*5s = 90s = 1.5m
 
 readonly CHECK_FILTER_LOCATION=/run/share-homeassistant-check-filter
 
@@ -22,34 +22,34 @@ declare dns_name
 declare check_filter
 
 # Validate share_homeassistant value
-if ! bashio::config.equals 'share_homeassistant' 'serve' && \
-  ! bashio::config.equals 'share_homeassistant' 'funnel'
+if ! bashio::config.equals 'share_homeassistant' 'serve' \
+    && ! bashio::config.equals 'share_homeassistant' 'funnel'
 then
-  bashio::exit.nok "Invalid value '$(bashio::config 'share_homeassistant')' for share_homeassistant. Must be either 'serve' or 'funnel'"
+    bashio::exit.nok "Invalid value '$(bashio::config 'share_homeassistant')' for share_homeassistant. Must be either 'serve' or 'funnel'"
 fi
 
 # Check if Tailscale HTTPS is enabled
 if ! /opt/tailscale status --self=true --peers=false --json \
-  | jq -rce '.Self.CapMap | has("https")' > /dev/null;
+    | jq -rce '.Self.CapMap | has("https")' > /dev/null
 then
-  bashio::log.fatal \
-    "Tailscale's HTTPS support is disabled."
-  bashio::log.fatal \
-    "Please check your configuration based on the app's documentation under \"Option: share_homeassistant\"."
-  bashio::exit.nok
+    bashio::log.fatal \
+        "Tailscale's HTTPS support is disabled."
+    bashio::log.fatal \
+        "Please check your configuration based on the app's documentation under \"Option: share_homeassistant\"."
+    bashio::exit.nok
 fi
 
 # Check if Funnel is available
 if bashio::config.equals 'share_homeassistant' 'funnel'; then
-  if ! /opt/tailscale status --self=true --peers=false --json \
-    | jq -rce '.Self.CapMap | has("funnel")' > /dev/null;
-  then
-    bashio::log.fatal \
-      "Tailscale's Funnel support is disabled."
-    bashio::log.fatal \
-      "Please check your configuration based on the app's documentation under \"Option: share_homeassistant\"."
-    bashio::exit.nok
-  fi
+    if ! /opt/tailscale status --self=true --peers=false --json \
+        | jq -rce '.Self.CapMap | has("funnel")' > /dev/null
+    then
+        bashio::log.fatal \
+            "Tailscale's Funnel support is disabled."
+        bashio::log.fatal \
+            "Please check your configuration based on the app's documentation under \"Option: share_homeassistant\"."
+        bashio::exit.nok
+    fi
 fi
 
 curl_options+=(-s)
@@ -63,45 +63,45 @@ tailscale_options+=(--set-path=/)
 
 # Checking if SSL is used
 if bashio::var.true "$(bashio::core.ssl)"; then
-  bashio::log.notice \
-    "Home Assistant is using SSL, Tailscale will connect to Home Assistant locally through HTTPS," \
-    "that unnecessarily uses resources and slows down the communication."
-  curl_protocol="https"
-  curl_options+=(-k)
-  tailscale_protocol="https+insecure"
+    bashio::log.notice \
+        "Home Assistant is using SSL, Tailscale will connect to Home Assistant locally through HTTPS," \
+        "that unnecessarily uses resources and slows down the communication."
+    curl_protocol="https"
+    curl_options+=(-k)
+    tailscale_protocol="https+insecure"
 else
-  curl_protocol="http"
-  tailscale_protocol="http"
+    curl_protocol="http"
+    tailscale_protocol="http"
 fi
 curl_options+=("${curl_protocol}://127.0.0.1:$(bashio::core.port)")
 tailscale_options+=("${tailscale_protocol}://127.0.0.1:$(bashio::core.port)")
 
 # Wait a bit for HA to be available during startup
-while (( 200 != (curl_result=$(curl --connect-timeout 1 --max-time 1 "${curl_options[@]}")) )); do
-  if (( wait_counter++ == WAIT_COUNT )); then
-    break
-  fi
-  bashio::log.info "Waiting for Home Assistant to be ready..."
-  sleep $WAIT_DELAY
+while ((200 != (curl_result = $(curl --connect-timeout 1 --max-time 1 "${curl_options[@]}")))); do
+    if ((wait_counter++ == WAIT_COUNT)); then
+        break
+    fi
+    bashio::log.info "Waiting for Home Assistant to be ready..."
+    sleep $WAIT_DELAY
 done
-if (( wait_counter != 0 && curl_result == 200)); then
-  bashio::log.info "Home Assistant is ready"
+if ((wait_counter != 0 && curl_result == 200)); then
+    bashio::log.info "Home Assistant is ready"
 fi
 
-if (( 200 != curl_result )); then
-  # Warn that we can't test Home Assistant's HTTP/HTTPS reverse proxy configuration
-  # We emit only a warning to let the app start, maybe this is the only connection to access the device, better to start than not
-  # Though starting tailscale serve without HA won't fail, but will fill the logs with messages forever in each ~10s
-  bashio::log.warning "Home Assistant is not accessible currently, unable to test the connection to Home Assistant as reverse proxy"
+if ((200 != curl_result)); then
+    # Warn that we can't test Home Assistant's HTTP/HTTPS reverse proxy configuration
+    # We emit only a warning to let the app start, maybe this is the only connection to access the device, better to start than not
+    # Though starting tailscale serve without HA won't fail, but will fill the logs with messages forever in each ~10s
+    bashio::log.warning "Home Assistant is not accessible currently, unable to test the connection to Home Assistant as reverse proxy"
 else
-  # Test Home Assistant's HTTP/HTTPS reverse proxy configuration
-  if (( 200 != $(curl -H "X-Forwarded-For: 127.0.0.1" "${curl_options[@]}") )); then
-    bashio::log.fatal \
-      "Unable to connect to Home Assistant as reverse proxy."
-    bashio::log.fatal \
-      "Please check your configuration based on the app's documentation under \"Option: share_homeassistant\"."
-    bashio::exit.nok
-  fi
+    # Test Home Assistant's HTTP/HTTPS reverse proxy configuration
+    if ((200 != $(curl -H "X-Forwarded-For: 127.0.0.1" "${curl_options[@]}"))); then
+        bashio::log.fatal \
+            "Unable to connect to Home Assistant as reverse proxy."
+        bashio::log.fatal \
+            "Please check your configuration based on the app's documentation under \"Option: share_homeassistant\"."
+        bashio::exit.nok
+    fi
 fi
 
 # Prepare jq filter for readiness check
@@ -111,4 +111,4 @@ echo "${check_filter}" > "${CHECK_FILTER_LOCATION}"
 
 # Set up serve or funnel
 exec s6-notifyoncheck -d -s 500 -w 500 -n 0 \
-  /opt/tailscale "${tailscale_options[@]}"
+    /opt/tailscale "${tailscale_options[@]}"

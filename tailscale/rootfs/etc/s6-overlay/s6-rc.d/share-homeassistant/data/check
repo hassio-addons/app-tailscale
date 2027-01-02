@@ -10,4 +10,4 @@ shopt -s inherit_errexit
 readonly CHECK_FILTER_LOCATION=/run/share-homeassistant-check-filter
 
 /opt/tailscale serve status --json=true \
-| jq -e -f "${CHECK_FILTER_LOCATION}" &>/dev/null
+    | jq -e -f "${CHECK_FILTER_LOCATION}" &> /dev/null

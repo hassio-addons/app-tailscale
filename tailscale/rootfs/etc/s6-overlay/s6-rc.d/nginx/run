@@ -15,4 +15,4 @@ bashio::var.json \
 
 bashio::log.info "Starting NGINX..."
 exec s6-notifyoncheck -d -s 500 -w 500 -n 0 \
-  nginx
+    nginx

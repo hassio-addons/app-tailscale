@@ -13,15 +13,15 @@ declare healthy=true
 declare readiness_reported=false
 
 function restart_proxies() {
-  bashio::log.info "MagicDNS proxy configuration has changed"
+    bashio::log.info "MagicDNS proxy configuration has changed"
 
-  bashio::log.info "Stopping MagicDNS ingress proxy..."
-  s6-svc -DwD /run/service/magicdns-ingress-proxy
+    bashio::log.info "Stopping MagicDNS ingress proxy..."
+    s6-svc -DwD /run/service/magicdns-ingress-proxy
 
-  bashio::log.info "Restarting MagicDNS egress proxy..."
-  s6-svc -ruwR /run/service/magicdns-egress-proxy
+    bashio::log.info "Restarting MagicDNS egress proxy..."
+    s6-svc -ruwR /run/service/magicdns-egress-proxy
 
-  s6-svc -UwU /run/service/magicdns-ingress-proxy
+    s6-svc -UwU /run/service/magicdns-ingress-proxy
 }
 
 bashio::log.info "Subscribing to IPN message bus..."
@@ -31,42 +31,42 @@ bashio::log.info "Subscribing to IPN message bus..."
 #   we replace the successful connection message on the first log line with a dummy SelfChange signal instead.
 # The jq emits only empty lines, there is no usable DNS info in the messages.
 /opt/tailscale debug watch-ipn \
-  2> >(
-    awk '{print > "/dev/fd/2"} NR==1 && index($0,"Connected.")==1 { print "{\"SelfChange\":true}"} NR==1 { exit 0 }'
-    exec 1>&2
-    # Just copy the rest after awk, use BusyBox's cat, that has smaller memory footprint than coreutils's cat
-    exec busybox cat) \
-| jq --unbuffered -rcM 'select(.SelfChange != null) | ""' \
-| while IFS= read -r
-do
-  # On startup and on subsequent SelfChange events we compare the current
-  # DNS state with the previous call of configure-magicdns-proxies script.
-  # The configure-magicdns-proxies script is first called from the
-  # magicdns-proxies-configurator service, then from this service.
-  # This way we don't miss any change even between the startup of these 2 services
+    2> >(
+        awk '{print > "/dev/fd/2"} NR==1 && index($0,"Connected.")==1 { print "{\"SelfChange\":true}"} NR==1 { exit 0 }'
+        exec 1>&2
+        # Just copy the rest after awk, use BusyBox's cat, that has smaller memory footprint than coreutils's cat
+        exec busybox cat
+    ) \
+    | jq --unbuffered -rcM 'select(.SelfChange != null) | ""' \
+    | while IFS= read -r; do
+        # On startup and on subsequent SelfChange events we compare the current
+        # DNS state with the previous call of configure-magicdns-proxies script.
+        # The configure-magicdns-proxies script is first called from the
+        # magicdns-proxies-configurator service, then from this service.
+        # This way we don't miss any change even between the startup of these 2 services
 
-  # If we can't check the DNS configuration, the healthcheck script will treat it as an offline situation
-  if ! magicdns_proxies_configuration=$(configure-magicdns-proxies test); then
-    printf "UNHEALTHY" > /var/run/s6/container_environment/MAGICDNS_PROXIES_RECONFIGURATOR_HEALTH_STATE
-    healthy=false
-  else
-    if bashio::var.false "${healthy}"; then
-      printf "HEALTHY" > /var/run/s6/container_environment/MAGICDNS_PROXIES_RECONFIGURATOR_HEALTH_STATE
-      healthy=true
-    fi
-    # Restart dnsmasq proxies if required
-    if ! bashio::var.equals "${magicdns_proxies_configuration}" 'unchanged'; then
-      bashio::try restart_proxies
-      if bashio::try.failed; then
-        # To abort the pipeline from a subshell, we need to abort the leftmost command also
-        pkill -P "$$" -x /opt/tailscale || true
-        bashio::exit.nok "Failed to reconfigure and restart MagicDNS proxies. Halting app to prevent network loss."
-      fi
-    fi
-  fi
-  if bashio::var.false "${readiness_reported}"; then
-    echo "" >&3
-    exec 3>&-
-    readiness_reported=true
-  fi
-done
+        # If we can't check the DNS configuration, the healthcheck script will treat it as an offline situation
+        if ! magicdns_proxies_configuration=$(configure-magicdns-proxies test); then
+            printf "UNHEALTHY" > /var/run/s6/container_environment/MAGICDNS_PROXIES_RECONFIGURATOR_HEALTH_STATE
+            healthy=false
+        else
+            if bashio::var.false "${healthy}"; then
+                printf "HEALTHY" > /var/run/s6/container_environment/MAGICDNS_PROXIES_RECONFIGURATOR_HEALTH_STATE
+                healthy=true
+            fi
+            # Restart dnsmasq proxies if required
+            if ! bashio::var.equals "${magicdns_proxies_configuration}" 'unchanged'; then
+                bashio::try restart_proxies
+                if bashio::try.failed; then
+                    # To abort the pipeline from a subshell, we need to abort the leftmost command also
+                    pkill -P "$$" -x /opt/tailscale || true
+                    bashio::exit.nok "Failed to reconfigure and restart MagicDNS proxies. Halting app to prevent network loss."
+                fi
+            fi
+        fi
+        if bashio::var.false "${readiness_reported}"; then
+            echo "" >&3
+            exec 3>&-
+            readiness_reported=true
+        fi
+    done

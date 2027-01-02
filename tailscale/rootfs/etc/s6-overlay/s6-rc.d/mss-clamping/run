@@ -12,22 +12,22 @@ readonly CLAMPING_IPTABLES_OPTIONS="-p tcp -m tcp --tcp-flags SYN,RST SYN -j TCP
 # If user later enables subnet routing for site-to-site networking, this config is already there
 # Source: https://tailscale.com/kb/1214/site-to-site/
 function setup_clamping() {
-  local cmd="$1"
-  local ip_version="$2"
+    local cmd="$1"
+    local ip_version="$2"
 
-  bashio::log.info "Clamping the MSS to the MTU for interface ${TAILSCALE_INTERFACE}," \
-    "to support site-to-site networking better (${ip_version})"
-  if ${cmd} -t mangle -S FORWARD \
-    | grep -qE "^-A FORWARD -o tailscale\d ${CLAMPING_IPTABLES_OPTIONS}$"
-  then
-    bashio::log.notice "Clamping is already set (${ip_version})"
-  else
-    # CLAMPING_IPTABLES_OPTIONS is a list of arguments and must word split
-    # shellcheck disable=SC2086
-    if ! ${cmd} -t mangle -A FORWARD -o ${TAILSCALE_INTERFACE} ${CLAMPING_IPTABLES_OPTIONS}; then
-      log-error-with-banner "Setting up clamping is unsuccessful (${ip_version})"
+    bashio::log.info "Clamping the MSS to the MTU for interface ${TAILSCALE_INTERFACE}," \
+        "to support site-to-site networking better (${ip_version})"
+    if ${cmd} -t mangle -S FORWARD \
+        | grep -qE "^-A FORWARD -o tailscale\d ${CLAMPING_IPTABLES_OPTIONS}$"
+    then
+        bashio::log.notice "Clamping is already set (${ip_version})"
+    else
+        # CLAMPING_IPTABLES_OPTIONS is a list of arguments and must word split
+        # shellcheck disable=SC2086
+        if ! ${cmd} -t mangle -A FORWARD -o ${TAILSCALE_INTERFACE} ${CLAMPING_IPTABLES_OPTIONS}; then
+            log-error-with-banner "Setting up clamping is unsuccessful (${ip_version})"
+        fi
     fi
-  fi
 }
 
 setup_clamping "iptables" "IPv4"

@@ -12,43 +12,43 @@ declare route family
 declare response
 
 if ! [[ "${1-}" =~ ^(test)?$ ]]; then
-  echo "Usage: $(basename "$0") [test]" 1>&2
-  exit 1
+    echo "Usage: $(basename "$0") [test]" 1>&2
+    exit 1
 fi
 
 # Note: this script should be called only, if SU is available
 
 readarray -t routes < <(subnet-routes local)
 if [[ "${1-}" == "test" ]]; then
-  printf "%s" "${routes[@]/%/$'\n'}"
+    printf "%s" "${routes[@]/%/$'\n'}"
 else
-  bashio::log.info \
-    "Adding local subnets to ip rules with higher priority than Tailscale's routing," \
-    "to prevent routing local subnets if the same subnet is routed within your tailnet."
-  if (( 0 == ${#routes[@]} )); then
-    # Do not remove this warning, usually this is superfluous,
-    # but I've run into situation where Supervisor needed a restart to return valid interface address data
-    # (that seems to be a hard to reproduce bug, better have some log in the future than not).
-    # See: https://github.com/home-assistant/supervisor/issues/5361
-    bashio::log.warning \
-      "  There are no local subnets to protect!" \
-      "Maybe this is a temporary situation due to configuration change underway."
-  else
-    for route in "${routes[@]}"; do
-      if [[ "${route}" =~ .*:.* ]]; then
-        family="-6"
-      else
-        family="-4"
-      fi
-      bashio::log.info "  Adding route ${route} to ip rules"
-      if ! response=$(ip "${family}" rule add to "${route}" priority ${PROTECTION_RULE_PRIORITY} table main 2>&1); then
-        if [[ "${response}" != "RTNETLINK answers: File exists" ]]; then
-          echo "${response}"
-          bashio::exit.nok "  Adding route ${route} to ip rules is unsuccessful"
-        else
-          bashio::log.notice "  Route ${route} is already added to ip rules"
-        fi
-      fi
-    done
-  fi
+    bashio::log.info \
+        "Adding local subnets to ip rules with higher priority than Tailscale's routing," \
+        "to prevent routing local subnets if the same subnet is routed within your tailnet."
+    if ((0 == ${#routes[@]})); then
+        # Do not remove this warning, usually this is superfluous,
+        # but I've run into situation where Supervisor needed a restart to return valid interface address data
+        # (that seems to be a hard to reproduce bug, better have some log in the future than not).
+        # See: https://github.com/home-assistant/supervisor/issues/5361
+        bashio::log.warning \
+            "  There are no local subnets to protect!" \
+            "Maybe this is a temporary situation due to configuration change underway."
+    else
+        for route in "${routes[@]}"; do
+            if [[ "${route}" =~ .*:.* ]]; then
+                family="-6"
+            else
+                family="-4"
+            fi
+            bashio::log.info "  Adding route ${route} to ip rules"
+            if ! response=$(ip "${family}" rule add to "${route}" priority ${PROTECTION_RULE_PRIORITY} table main 2>&1); then
+                if [[ "${response}" != "RTNETLINK answers: File exists" ]]; then
+                    echo "${response}"
+                    bashio::exit.nok "  Adding route ${route} to ip rules is unsuccessful"
+                else
+                    bashio::log.notice "  Route ${route} is already added to ip rules"
+                fi
+            fi
+        done
+    fi
 fi

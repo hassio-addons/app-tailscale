@@ -96,8 +96,8 @@ fi
 
 # Migrate advertise_routes option, replace "local_subnets" with the actual values
 advertise_routes=$(bashio::jq "${options}" '.advertise_routes | select(.!=null)')
-if bashio::var.has_value "${advertise_routes}" && \
-    bashio::jq.has_value "${advertise_routes}" '.[] | select(.|test("^local_subnets$"))'
+if bashio::var.has_value "${advertise_routes}" \
+    && bashio::jq.has_value "${advertise_routes}" '.[] | select(.|test("^local_subnets$"))'
 then
     bashio::log.info "Migrating advertise_routes option, replacing \"local_subnets\" with the actual values"
     if ! wait-for-local-network; then
@@ -112,7 +112,7 @@ then
     else
         # Read local subnets
         readarray -t routes < <(subnet-routes local)
-        if (( 0 == ${#routes[@]} )); then
+        if ((0 == ${#routes[@]})); then
             bashio::log.warning "There are no local subnets to add in place of \"local_subnets\"!"
         fi
         # Add user defined other subnets
@@ -131,8 +131,8 @@ fi
 # Migrate log_level to log_suppression
 log_level=$(bashio::jq "${options}" '.log_level | select(.!=null)')
 if bashio::var.has_value "${log_level}"; then
-    if bashio::var.equals "${log_level}" 'debug' || \
-        bashio::var.equals "${log_level}" 'trace'
+    if bashio::var.equals "${log_level}" 'debug' \
+        || bashio::var.equals "${log_level}" 'trace'
     then
         log_suppression="false"
     else
@@ -162,8 +162,8 @@ fi
 invalid_dns_config="false"
 messages=()
 for dns in $(bashio::dns.locals); do
-    if bashio::var.equals "${dns}" "dns://${MAGIC_DNS_IPV4}" || \
-        bashio::var.equals "${dns}" "dns://${MAGIC_DNS_IPV6}"
+    if bashio::var.equals "${dns}" "dns://${MAGIC_DNS_IPV4}" \
+        || bashio::var.equals "${dns}" "dns://${MAGIC_DNS_IPV6}"
     then
         log-error-with-banner \
             "Do not configure MagicDNS's IP address (${dns:6}) as DNS server under Settings -> System -> Network"
@@ -187,8 +187,8 @@ fi
 # Check exit node configuration
 # This is identical with the check in post-tailscaled/run
 # This check is to modify the configuration to prevent the check in post-tailscaled/run from stopping the app startup
-if bashio::config.true "advertise_exit_node" && \
-    bashio::config.has_value "exit_node"
+if bashio::config.true "advertise_exit_node" \
+    && bashio::config.has_value "exit_node"
 then
     log-error-with-banner \
         "You can't advertise this device as an exit node and at the same time specify an exit node $(bashio::config "exit_node") to use."
@@ -209,14 +209,15 @@ fi
 # This check is to disable services service to prevent it from stopping the app startup
 invalid_services_config=false
 messages=()
-for target in $( \
+for target in $(
     bashio::config 'services' \
-    | jq -rcM '.target' \
-    | { grep -E '^[^:]+://\[[^]]+\]:\d+$' || true ;} \
-    | sed -nE 's/^[^:]+:\/\/\[([^]]+)\]:\d+$/\1/p')
+        | jq -rcM '.target' \
+        | { grep -E '^[^:]+://\[[^]]+\]:\d+$' || true; } \
+        | sed -nE 's/^[^:]+:\/\/\[([^]]+)\]:\d+$/\1/p'
+)
 do
     # This basically checks the IPv6 format
-    if ! ipcalc -c "${target}/128" &>/dev/null; then
+    if ! ipcalc -c "${target}/128" &> /dev/null; then
         message="Invalid IPv6 address [${target}] in services' target option"
         messages+=("**${message}!**")
         log-error-with-banner "${message}"
@@ -254,14 +255,13 @@ fi
 #   ˅
 #   init-magicdns-proxies
 #
-if bashio::config.true "userspace_networking"
-then
+if bashio::config.true "userspace_networking"; then
     # Disable MagicDNS egress and ingress proxy related services when userspace_networking is enabled
     rm /etc/s6-overlay/user-bundles.d/logged-in/contents.d/magicdns-proxies-reconfigurator
     rm /etc/s6-overlay/user-bundles.d/logged-in/contents.d/magicdns-ingress-proxy
     rm /etc/s6-overlay/s6-rc.d/tailscaled/dependencies.d/magicdns-egress-proxy
-elif bashio::config.false "accept_dns" || \
-    bashio::config.has_value "exit_node"
+elif bashio::config.false "accept_dns" \
+    || bashio::config.has_value "exit_node"
 then
     # Disable MagicDNS egress and ingress proxy reconfigurator when userspace_networking is disabled but exit_node is enabled or accept_dns is disabled
     # In these cases the proxy configuration is independent of Tailscale's DNS status
@@ -269,8 +269,8 @@ then
 fi
 
 # Disable protect-subnets service when userspace-networking is enabled or accepting routes is disabled
-if bashio::config.true "userspace_networking" || \
-    bashio::config.false "accept_routes";
+if bashio::config.true "userspace_networking" \
+    || bashio::config.false "accept_routes"
 then
     rm /etc/s6-overlay/s6-rc.d/post-tailscaled/dependencies.d/protect-subnets
 fi

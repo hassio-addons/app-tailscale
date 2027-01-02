@@ -11,45 +11,44 @@ declare ipinfo
 declare response
 
 function appendarray() {
-  local -n array=${1}
-  readarray -t -O "${#array[@]}" array
+    local -n array=${1}
+    readarray -t -O "${#array[@]}" array
 }
 
 if ! [[ "${1-}" =~ ^(local|advertised)$ ]]; then
-  echo "Usage: $(basename "$0") local|advertised" 1>&2
-  exit 1
+    echo "Usage: $(basename "$0") local|advertised" 1>&2
+    exit 1
 fi
 
 if [[ "$1" == "advertised" ]]; then
-  # Use configured values
-  readarray -t addresses < <(bashio::config "advertise_routes")
+    # Use configured values
+    readarray -t addresses < <(bashio::config "advertise_routes")
 else
-  # Find interfaces and matching addresses from which we can extract routes
-  for interface in $(bashio::network.interfaces); do
-    appendarray addresses < <(bashio::network.ipv4_address "${interface}")
-    appendarray addresses < <(bashio::network.ipv6_address "${interface}")
-  done
+    # Find interfaces and matching addresses from which we can extract routes
+    for interface in $(bashio::network.interfaces); do
+        appendarray addresses < <(bashio::network.ipv4_address "${interface}")
+        appendarray addresses < <(bashio::network.ipv6_address "${interface}")
+    done
 fi
 
 # Extract routes from addresses
 for address in "${addresses[@]}"; do
-  if bashio::var.has_value "${address}"; then
-    # Skip local link addresses
-    if [[ "${address}" =~ ^fe[89ab][0-9a-f]: ]] || [[ "${address:0:8}" == "169.254." ]]; then
-      continue
-    fi
+    if bashio::var.has_value "${address}"; then
+        # Skip local link addresses
+        if [[ "${address}" =~ ^fe[89ab][0-9a-f]: ]] || [[ "${address:0:8}" == "169.254." ]]; then
+            continue
+        fi
 
-    # Skip if forwarding for the address family is disabled
-    if [[ "${address}" =~ .*:.* ]];
-    then
-      [[ $(</proc/sys/net/ipv6/conf/all/forwarding) -eq 0 ]] && continue
-    else
-      [[ $(</proc/sys/net/ipv4/ip_forward) -eq 0 ]] && continue
-    fi
+        # Skip if forwarding for the address family is disabled
+        if [[ "${address}" =~ .*:.* ]]; then
+            [[ $(< /proc/sys/net/ipv6/conf/all/forwarding) -eq 0 ]] && continue
+        else
+            [[ $(< /proc/sys/net/ipv4/ip_forward) -eq 0 ]] && continue
+        fi
 
-    ipinfo="$(ipcalc --json "${address}")"
-    routes+=("$(bashio::jq "${ipinfo}" '.NETWORK + "/" + .PREFIX')")
-  fi
+        ipinfo="$(ipcalc --json "${address}")"
+        routes+=("$(bashio::jq "${ipinfo}" '.NETWORK + "/" + .PREFIX')")
+    fi
 done
 
 # Remove duplicate entries from routes
